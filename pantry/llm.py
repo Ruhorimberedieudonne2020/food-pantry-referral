@@ -1,6 +1,14 @@
 """Calls the private vLLM server through its OpenAI-compatible endpoint and
 checks the draft against the rows it was given.
 
+Design (revised after testing on the deployed CPU server): the app writes
+the parts it already knows (the "N pantries near X are open on Y" line,
+the numbering, and the "last checked" line), and the model rewrites one
+pantry at a time into a plain-language paragraph. The per-pantry requests
+are sent to vLLM concurrently, so vLLM batches them. With one prompt for
+the whole sheet, the 0.5B model wrote tables, invented extra entries, or
+dropped a pantry; per-pantry prompts with two worked examples did not.
+
 The browser never talks to vLLM and never sees the API key: only this
 module, running on the app host, sends requests to VLLM_BASE_URL (a
 private VPC address)."""
@@ -8,6 +16,7 @@ private VPC address)."""
 import logging
 import re
 import time as _time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -20,11 +29,27 @@ from .models import Pantry
 log = logging.getLogger("pantry.llm")
 
 SYSTEM_PROMPT = (
-    "You write short referral sheets for people who need to pick up groceries. "
-    "Use only the facts you are given. Never add a pantry, phone number, address, "
-    "or opening time that is not in the list. Write in plain, friendly language "
-    "that a stranger can follow. Do not use markdown symbols."
+    "You rewrite one food pantry's directory entry as one short paragraph for a person "
+    "who needs groceries. Use only the facts given. Always include the day and hours, "
+    "the address, and the phone number written as 'Call <phone>.' "
+    "Do not add facts, greetings, or closing remarks. Do not use markdown."
 )
+
+# Two worked examples (made-up pantries) steer the small model to the format.
+_EXAMPLES = [
+    (
+        "Elm Park Pantry | Friday 2:00 p.m. to 4:00 p.m. | 7 Elm Road | 555-0001 | "
+        "Bring a photo ID | Use the main door",
+        "Elm Park Pantry: Friday, 2:00 p.m. to 4:00 p.m., at 7 Elm Road. Call 555-0001. "
+        "Bring a photo ID. Use the main door.",
+    ),
+    (
+        "Oak Hill Food Closet | Sunday 9:00 a.m. to 11:00 a.m. | 52 Oak Hill Drive (church hall) | "
+        "555-0002 | No ID needed; bring a bag | Knock at the green door",
+        "Oak Hill Food Closet: Sunday, 9:00 a.m. to 11:00 a.m., at 52 Oak Hill Drive (church hall). "
+        "Call 555-0002. No ID is needed; bring a bag. Knock at the green door.",
+    ),
+]
 
 
 @dataclass
@@ -40,33 +65,32 @@ class SheetGenerator(Protocol):
     def __call__(self, rows: list[Pantry], neighborhood: str, day_name: str) -> Generation: ...
 
 
-def build_messages(rows: list[Pantry], neighborhood: str, day_name: str) -> list[dict]:
-    """A fill-in-the-blanks layout works far better than prose instructions
-    with a 0.5B model: tested on the deployed server, prose instructions
-    produced a markdown table, while this layout produced the sheet."""
-    facts = "\n".join(
-        f"- {r.name} | {r.day_name} {fmt_time(r.opens_at)} to {fmt_time(r.closes_at)} | "
+def row_facts(r: Pantry) -> str:
+    return (
+        f"{r.name} | {r.day_name} {fmt_time(r.opens_at)} to {fmt_time(r.closes_at)} | "
         f"{r.address} | {r.phone} | {r.what_to_bring} | {r.pickup_note}"
-        for r in rows
     )
-    template = "\n".join(
-        f"{i}. <name> - <day>, <opening time> to <closing time>, at <address>. "
-        "Call <phone>. <what to bring>. <how to get in>."
-        for i in range(1, len(rows) + 1)
-    )
+
+
+def build_row_messages(r: Pantry) -> list[dict]:
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    for user, assistant in _EXAMPLES:
+        messages += [{"role": "user", "content": user}, {"role": "assistant", "content": assistant}]
+    messages.append({"role": "user", "content": row_facts(r)})
+    return messages
+
+
+def assemble_sheet(rows: list[Pantry], paragraphs: list[str], neighborhood: str, day_name: str) -> str:
+    """The app, not the model, writes the count line, numbering, and date line."""
+    n = len(rows)
+    head = f"{'1 pantry' if n == 1 else f'{n} pantries'} near {neighborhood} {'is' if n == 1 else 'are'} open on {day_name}."
+    if n == 1:
+        body = paragraphs[0]
+    else:
+        body = "\n\n".join(f"{i}. {p}" for i, p in enumerate(paragraphs, start=1))
     verified = max(r.last_verified for r in rows).strftime("%B %-d, %Y")
-    count = "1 pantry" if len(rows) == 1 else f"{len(rows)} pantries"
-    verb = "is" if len(rows) == 1 else "are"
-    user = (
-        "Facts (name | hours | address | phone | what to bring | how to get in):\n"
-        f"{facts}\n\n"
-        "Rewrite these facts as a referral sheet in plain sentences. Do not use a table. "
-        "Copy this exact layout and fill in each <...> from the facts, keeping the same order:\n\n"
-        f"{count} near {neighborhood} {verb} open on {day_name}.\n"
-        f"{template}\n"
-        f"These hours were last checked on {verified}. If you can, call before you go."
-    )
-    return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
+    foot = f"These hours were last checked on {verified}. If you can, call before you go."
+    return f"{head}\n\n{body}\n\n{foot}"
 
 
 _MARKDOWN_RE = re.compile(r"\*\*|__|^#+\s*", re.MULTILINE)
@@ -94,35 +118,44 @@ def _get_client() -> OpenAI:
     return _client
 
 
-def generate_sheet(rows: list[Pantry], neighborhood: str, day_name: str) -> Generation:
-    """One non-streaming chat completion. latency_ms is the wall-clock time
-    from sending the request to vLLM until the full response arrives."""
-    messages = build_messages(rows, neighborhood, day_name)
-    start = _time.perf_counter()
+def _generate_paragraph(r: Pantry):
     resp = _get_client().chat.completions.create(
         model=settings.vllm_model,
-        messages=messages,
+        messages=build_row_messages(r),
         temperature=0.1,
-        max_tokens=400,
+        max_tokens=120,  # one paragraph; stops runaway output
     )
+    return resp
+
+
+def generate_sheet(rows: list[Pantry], neighborhood: str, day_name: str) -> Generation:
+    """One chat completion per kept pantry, sent concurrently. latency_ms is
+    the wall-clock time from sending the first request to vLLM until the
+    last full response arrives."""
+    start = _time.perf_counter()
+    with ThreadPoolExecutor(max_workers=len(rows)) as pool:
+        responses = list(pool.map(_generate_paragraph, rows))
     latency_ms = round((_time.perf_counter() - start) * 1000)
-    usage = resp.usage
+
+    paragraphs = [clean_output(r.choices[0].message.content or "") for r in responses]
+    usages = [r.usage for r in responses if r.usage]
     gen = Generation(
-        content=clean_output(resp.choices[0].message.content or ""),
-        model=resp.model or settings.vllm_model,
+        content=assemble_sheet(rows, paragraphs, neighborhood, day_name),
+        model=responses[0].model or settings.vllm_model,
         latency_ms=latency_ms,
-        prompt_tokens=usage.prompt_tokens if usage else None,
-        completion_tokens=usage.completion_tokens if usage else None,
+        prompt_tokens=sum(u.prompt_tokens for u in usages) if usages else None,
+        completion_tokens=sum(u.completion_tokens for u in usages) if usages else None,
     )
     # This log line is the trace used for the README measurement.
     log.info(
-        "vllm_request model=%s rows=%d latency_ms=%d prompt_tokens=%s completion_tokens=%s",
-        gen.model, len(rows), gen.latency_ms, gen.prompt_tokens, gen.completion_tokens,
+        "vllm_request model=%s rows=%d calls=%d latency_ms=%d prompt_tokens=%s completion_tokens=%s",
+        gen.model, len(rows), len(responses), gen.latency_ms, gen.prompt_tokens, gen.completion_tokens,
     )
     return gen
 
 
 PHONE_RE = re.compile(r"\b\d{3}-\d{4}\b")
+ENTRY_RE = re.compile(r"^\s*\d+\.\s", re.MULTILINE)
 
 
 def check_sheet(content: str, rows: list[Pantry]) -> list[dict]:
@@ -142,6 +175,14 @@ def check_sheet(content: str, rows: list[Pantry]) -> list[dict]:
             checks.append(
                 {"ok": found, "text": f"{r.name}: {label} {value} {'appears' if found else 'is missing'}"}
             )
+    entries = len(ENTRY_RE.findall(content))
+    expected = len(rows)
+    if entries > expected or (expected > 1 and entries != expected):
+        checks.append(
+            {"ok": False, "text": f"The sheet lists {entries} numbered entries but {expected} pantr{'y was' if expected == 1 else 'ies were'} kept"}
+        )
+    else:
+        checks.append({"ok": True, "text": f"Entry count matches the {expected} kept pantr{'y' if expected == 1 else 'ies'}"})
     allowed = {r.phone for r in rows}
     for phone in sorted(set(PHONE_RE.findall(content)) - allowed):
         checks.append({"ok": False, "text": f"Phone {phone} is not in the kept rows"})

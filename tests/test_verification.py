@@ -191,3 +191,31 @@ def test_deleting_user_ends_existing_session_and_login(admin, volunteer):
     assert login(volunteer, *VOLUNTEER).status_code == 401
     with dbmod.SessionLocal() as s:
         assert s.get(Sheet, sheet_id) is None
+
+
+# --- Sheet assembly and draft checks (no model needed) -------------------------
+
+def test_app_writes_header_numbering_and_footer(fresh_db):
+    from datetime import time
+    from pantry.directory import find_matches
+    from pantry.llm import assemble_sheet, build_row_messages, check_sheet
+
+    with dbmod.SessionLocal() as s:
+        two = find_matches(s, "Hope Street", 1, time(17, 0), time(23, 59))
+        one = find_matches(s, "West End", 1, time(16, 0), time(23, 59))
+
+    sheet = assemble_sheet(two, ["A para.", "B para."], "Hope Street", "Tuesday")
+    assert sheet.startswith("2 pantries near Hope Street are open on Tuesday.")
+    assert "1. A para." in sheet and "2. B para." in sheet
+    assert sheet.endswith("These hours were last checked on November 18, 2026. If you can, call before you go.")
+
+    single = assemble_sheet(one, ["West End Food Shelf: x."], "West End", "Tuesday")
+    assert single.startswith("1 pantry near West End is open on Tuesday.") and "1." not in single
+
+    # each request carries only one pantry's facts
+    msgs = build_row_messages(two[1])
+    assert "Grace Hall Pantry" in msgs[-1]["content"] and "Hope Street Cupboard" not in msgs[-1]["content"]
+
+    # the real failure seen on AWS is flagged
+    bad = "1. Pantry Near West End - 4:00 p.m. 9 Linden Avenue 555-0190\n\n2. West End Food Shelf - Last checked."
+    assert any("numbered entries" in c["text"] and not c["ok"] for c in check_sheet(bad, one))
