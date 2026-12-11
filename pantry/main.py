@@ -5,16 +5,17 @@ On the host:   see deploy/systemd/pantry.service
 """
 
 import logging
-from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from pathlib import Path
 
-from .auth import Forbidden, NotAuthenticated
+from .auth import Forbidden, NotAuthenticated, get_current_user
+from .models import User
 from .routes_admin import router as admin_router
 from .routes_auth import router as auth_router
-from .routes_referrals import router as referrals_router
+from .web import render
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
@@ -47,5 +48,8 @@ def healthz():
 
 app.include_router(auth_router)
 app.include_router(admin_router)
-app.include_router(referrals_router)
 
+
+@app.get("/referrals")
+def referrals_placeholder(request: Request, user: User = Depends(get_current_user)):
+    return render(request, "placeholder.html", user=user)

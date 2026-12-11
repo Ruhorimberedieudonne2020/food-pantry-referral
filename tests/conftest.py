@@ -2,9 +2,11 @@ import os
 import tempfile
 from pathlib import Path
 
-# Point the app at a throwaway SQLite file before any pantry module loads.
+# Point the app at a throwaway database before any pantry module loads:
+# SQLite by default, or PostgreSQL (as on RDS) if TEST_DATABASE_URL is set, e.g.
+#   TEST_DATABASE_URL=postgresql+psycopg://postgres:pw@localhost:55432/postgres
 _TMP = Path(tempfile.mkdtemp()) / "test.db"
-os.environ["DATABASE_URL"] = f"sqlite:///{_TMP}"
+os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", f"sqlite:///{_TMP}")
 os.environ["VLLM_BASE_URL"] = "http://127.0.0.1:9/v1"  # never reached in tests
 
 import pytest  # noqa: E402
