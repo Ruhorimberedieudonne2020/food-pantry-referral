@@ -76,8 +76,16 @@ class AuthSession(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Short browser/OS label (e.g. "Chrome on macOS") for the Settings page's
+    # list of signed-in devices. Not used for any security decision.
+    device: Mapped[str | None] = mapped_column(String(80), nullable=True)
 
     user: Mapped[User] = relationship(back_populates="sessions")
+
+    @property
+    def is_active(self) -> bool:
+        exp = self.expires_at if self.expires_at.tzinfo else self.expires_at.replace(tzinfo=timezone.utc)
+        return self.revoked_at is None and exp > utcnow()
 
 
 class Pantry(Base):

@@ -88,7 +88,7 @@ All three use AWS free-tier resources. The model server needs 8 GiB of memory, b
 
 | For | Feature |
 |---|---|
-| Everyone | Sign in with a username and password; log out from any page; **change your own password** (current password required, 8+ characters; other signed-in browsers are signed out); **edit your own details** (full name, optional contact) |
+| Everyone | Sign in with a username and password; log out from any page; **change your own password** (current password required, 8+ characters; other signed-in browsers are signed out); **edit your own details** (full name, optional contact). All of this is on one **Settings** page in the main navigation, which also lists your **signed-in devices** (browser and system, this device marked) with **Sign out all other devices** |
 | Volunteers | **Dashboard** with saved-sheet count and recent sheets · **New referral** with progress indicator · draft sheet beside the directory rows with **automatic checks** · **Save / Discard** · **Saved sheets** with search, neighborhood filter, delete · **Print** a clean sheet to hand over · read-only **Directory** |
 | Administrator | **Accounts** page: create volunteers with a **full name** (required), username, and **optional contact phone or email** (checked for format, visible only to the admin and the account owner); **edit** a volunteer's details; edit and password reset open in a centered dialog (bottom sheet on phones) with a strong-password **Generate** button and **Show**; **reset a volunteer's password** (signs them out everywhere), delete volunteers (their sheets and sessions go too), see each account's saved sheets and last sign-in. Every admin action is enforced on the server with `require_admin` |
 
@@ -119,6 +119,7 @@ Screenshots of the current design are in [docs/screenshots/ui/](docs/screenshots
 | 10 | [Volunteer opens the admin page: 403](docs/screenshots/ui/ui-10-volunteer-blocked-from-admin-403.png) |
 | 11, 16, 17 | Phone (390 px): [dashboard](docs/screenshots/ui/ui-11-mobile-dashboard.png), [accounts as stacked cards](docs/screenshots/ui/ui-16-phone-accounts-stacked.png), [saved sheet](docs/screenshots/ui/ui-17-phone-saved-sheet.png) |
 | 20, 21 | [Edit dialog on a phone (bottom sheet)](docs/screenshots/ui/ui-20-phone-edit-dialog.png), [dialog reopens with the error and keeps what was typed](docs/screenshots/ui/ui-21-dialog-keeps-input-on-error.png) |
+| 22, 23, 24 | Settings: [volunteer on desktop](docs/screenshots/ui/ui-22-settings-volunteer.png), [admin on tablet, with Administration shortcuts](docs/screenshots/ui/ui-23-settings-admin-tablet.png), [phone](docs/screenshots/ui/ui-24-settings-phone.png) |
 | 18, 19 | [Tablet (820 px) saved sheet](docs/screenshots/ui/ui-18-tablet-saved-sheet.png), [large desktop (1920 px) dashboard](docs/screenshots/ui/ui-19-large-desktop-dashboard.png) |
 | 12 | [No pantry open in the window: no model request is sent](docs/screenshots/ui/ui-12-no-pantry-open-message.png) |
 | 13, 14 | [New volunteer form with name and contact](docs/screenshots/ui/ui-13-new-volunteer-form-filled.png), [admin edits a volunteer's details](docs/screenshots/ui/ui-14-admin-edit-volunteer-details.png) |
@@ -193,7 +194,7 @@ python -m pantry.cli init-db
 python -m pantry.cli seed-directory
 python -m pantry.cli create-admin
 uvicorn pantry.main:app --reload     # open http://127.0.0.1:8000
-python -m pytest -q                  # 38 tests, uses a fake model
+python -m pytest -q                  # 48 tests, uses a fake model
 ```
 
 Generating a sheet locally needs a reachable vLLM server in `VLLM_BASE_URL`. Everything else works without one.
@@ -256,7 +257,7 @@ COOKIE_SECURE=false        # true only if you add HTTPS
    bash deploy/app/setup_app_host.sh   # installs, creates tables, seeds, starts systemd + Nginx
    ```
 
-3. To update a running host: `git pull`, then `.venv/bin/python -m pantry.cli init-db` (it creates missing tables and adds columns introduced later, such as `users.full_name` and `users.contact`, keeping existing rows), then `sudo systemctl restart pantry`.
+3. To update a running host: `git pull`, then `.venv/bin/python -m pantry.cli init-db` (it creates missing tables and adds columns introduced later, such as `users.full_name`, `users.contact`, and `sessions.device`, keeping existing rows), then `sudo systemctl restart pantry`.
 
 ### 5. Set up the initial admin (one-time)
 
@@ -291,7 +292,7 @@ aws rds delete-db-instance --db-instance-identifier <DB_INSTANCE_ID> --skip-fina
 
 ## Deployment checks
 
-All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). Screenshots are in [docs/screenshots/](docs/screenshots/). Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 38 tests) covers the same steps on SQLite and PostgreSQL.
+All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). Screenshots are in [docs/screenshots/](docs/screenshots/). Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 48 tests) covers the same steps on SQLite and PostgreSQL.
 
 | # | Check | Expected | Result on AWS |
 |---|---|---|---|

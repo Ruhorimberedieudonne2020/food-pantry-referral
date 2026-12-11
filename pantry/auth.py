@@ -34,13 +34,28 @@ def _aware(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
-def create_session(db: Session, user: User) -> str:
+def device_label(user_agent: str | None) -> str:
+    """Rough "Browser on OS" label from a User-Agent header, for display only."""
+    ua = user_agent or ""
+    browser = next((name for key, name in [
+        ("Edg/", "Edge"), ("OPR/", "Opera"), ("Firefox/", "Firefox"), ("CriOS", "Chrome"),
+        ("Chrome/", "Chrome"), ("Safari/", "Safari"), ("curl/", "curl"), ("python", "Script"),
+    ] if key in ua), "Browser")
+    system = next((name for key, name in [
+        ("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Mac OS X", "macOS"),
+        ("Windows", "Windows"), ("CrOS", "ChromeOS"), ("Linux", "Linux"),
+    ] if key in ua), None)
+    return f"{browser} on {system}" if system else browser
+
+
+def create_session(db: Session, user: User, user_agent: str | None = None) -> str:
     token = new_session_token()
     db.add(
         AuthSession(
             user_id=user.id,
             token_hash=hash_session_token(token),
             expires_at=utcnow() + timedelta(hours=settings.session_hours),
+            device=device_label(user_agent)[:80],
         )
     )
     db.commit()

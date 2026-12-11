@@ -1,73 +1,156 @@
 {% extends "base.html" %}
-{% block title %}Account · Pantry Referral Guide{% endblock %}
+{% block title %}Settings · Pantry Referral Guide{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
-    <p class="eyebrow">Account settings</p>
-    <h1>{{ user.display_name }}</h1>
-    <p class="muted">@{{ user.username }} · {{ 'Administrator' if user.is_admin else 'Volunteer' }} · account created {{ user.created_at.strftime('%B %-d, %Y') }}</p>
+  <div class="settings-id">
+    <span class="avatar avatar-lg">{{ user.display_name[:1]|upper }}</span>
+    <div>
+      <p class="eyebrow">Settings</p>
+      <h1>{{ user.display_name }}</h1>
+      <p class="muted">@{{ user.username }} · {{ 'Administrator' if user.is_admin else 'Volunteer' }} · member since {{ user.created_at.strftime('%B %-d, %Y') }}</p>
+    </div>
   </div>
 </div>
 
 {% set p = profile or {'full_name': user.full_name or '', 'contact': user.contact or ''} %}
-<div class="grid-main">
-  <div>
-  <section class="card card-spaced">
-    <div class="card-head"><h2>{{ icon('user', 'icon icon-sm') }} Your details</h2></div>
-    {% if profile_error %}<div class="alert alert-error" role="alert">{{ icon('alert') }}<span>{{ profile_error }}</span></div>{% endif %}
-    {% if not user.full_name %}<div class="alert alert-info">{{ icon('info') }}<span>Add your full name so the team knows who this account belongs to.</span></div>{% endif %}
-    <form method="post" action="/account/profile" class="form form-narrow">
-      <div class="field">
-        <label for="full_name">Full name</label>
-        <input id="full_name" name="full_name" type="text" maxlength="120" autocomplete="name" required value="{{ p.full_name }}">
-      </div>
-      <div class="field">
-        <label for="contact">Contact phone or email <span class="muted">(optional)</span></label>
-        <input id="contact" name="contact" type="text" maxlength="120" autocomplete="off" value="{{ p.contact }}">
-        <p class="hint">Only you and the administrator can see this. Used to reach you about your account.</p>
-      </div>
-      <div class="form-actions">
-        <button type="submit" class="btn btn-primary">{{ icon('check') }}<span class="label">Save details</span></button>
-      </div>
-    </form>
-  </section>
+<div class="settings">
+  <nav class="settings-nav" aria-label="Settings sections">
+    <a href="#profile">{{ icon('user', 'icon icon-sm') }}<span>Profile</span></a>
+    <a href="#password">{{ icon('key', 'icon icon-sm') }}<span>Password</span></a>
+    <a href="#devices">{{ icon('shield', 'icon icon-sm') }}<span>Signed-in devices</span></a>
+    <a href="#account">{{ icon('info', 'icon icon-sm') }}<span>Account</span></a>
+    {% if user.is_admin %}<a href="#admin">{{ icon('users', 'icon icon-sm') }}<span>Administration</span></a>{% endif %}
+  </nav>
 
-  <section class="card">
-    <div class="card-head"><h2>{{ icon('key', 'icon icon-sm') }} Change password</h2></div>
-    {% if error %}<div class="alert alert-error" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>{% endif %}
-    <form method="post" action="/account/password" class="form form-narrow">
-      <div class="field">
-        <label for="current_password">Current password</label>
-        <input id="current_password" name="current_password" type="password" autocomplete="current-password" required>
+  <div class="settings-body">
+    <section class="card settings-section" id="profile">
+      <div class="section-head">
+        <h2>{{ icon('user', 'icon icon-sm') }} Profile</h2>
+        <p class="muted small">Your name is shown in the top bar and to the administrator.</p>
       </div>
-      <div class="field">
-        <label for="new_password">New password</label>
-        <input id="new_password" name="new_password" type="password" autocomplete="new-password" minlength="{{ min_password }}" required>
-        <p class="hint">At least {{ min_password }} characters. Must differ from your current password.</p>
-      </div>
-      <div class="field">
-        <label for="confirm">Repeat new password</label>
-        <input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="{{ min_password }}" required>
-      </div>
-      <div class="form-actions">
-        <button type="submit" class="btn btn-primary">{{ icon('check') }}<span class="label">Update password</span></button>
-      </div>
-    </form>
-  </section>
-  </div>
+      {% if profile_error %}<div class="alert alert-error" role="alert">{{ icon('alert') }}<span>{{ profile_error }}</span></div>{% endif %}
+      {% if not user.full_name %}<div class="alert alert-info">{{ icon('info') }}<span>Add your full name so the team knows who this account belongs to.</span></div>{% endif %}
+      <form method="post" action="/account/profile" class="form">
+        <div class="form-row">
+          <div class="field">
+            <label for="full_name">Full name</label>
+            <input id="full_name" name="full_name" type="text" maxlength="120" autocomplete="name" required value="{{ p.full_name }}">
+          </div>
+          <div class="field">
+            <label for="contact">Contact phone or email <span class="muted">(optional)</span></label>
+            <input id="contact" name="contact" type="text" maxlength="120" autocomplete="off" value="{{ p.contact }}">
+            <p class="hint">Only you and the administrator can see this.</p>
+          </div>
+        </div>
+        <div class="field">
+          <label for="username_ro">Username</label>
+          <input id="username_ro" type="text" value="{{ user.username }}" disabled>
+          <p class="hint">Used to sign in. Usernames cannot be changed.</p>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">{{ icon('check') }}<span class="label">Save profile</span></button>
+        </div>
+      </form>
+    </section>
 
-  <aside class="card card-muted">
-    <h2>{{ icon('shield', 'icon icon-sm') }} How your account is protected</h2>
-    <ul class="bullets">
-      <li>Your password is stored only as an Argon2 hash, never as text.</li>
-      <li>Changing it signs out every other browser where you are signed in; this one stays signed in.</li>
-      <li>Sessions end after {{ session_hours }} hours, or when you press Log out.</li>
-      {% if user.is_admin %}
-      <li>Administrators change their password here. There is no web reset for the admin account, so keep it somewhere safe.</li>
-      {% else %}
-      <li>Forgot your password? Ask the desk administrator to reset it.</li>
+    <section class="card settings-section" id="password">
+      <div class="section-head">
+        <h2>{{ icon('key', 'icon icon-sm') }} Password</h2>
+        <p class="muted small">Changing it signs out your other devices; this one stays signed in.</p>
+      </div>
+      {% if error %}<div class="alert alert-error" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>{% endif %}
+      <form method="post" action="/account/password" class="form" data-password-form>
+        <div class="field field-narrow">
+          <label for="current_password">Current password</label>
+          <input id="current_password" name="current_password" type="password" autocomplete="current-password" required>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <div class="label-row">
+              <label for="new_password">New password</label>
+              <span class="label-actions"><button type="button" class="link-btn" data-toggle-password aria-pressed="false">Show</button></span>
+            </div>
+            <input id="new_password" name="new_password" type="password" autocomplete="new-password" minlength="{{ min_password }}" required data-pw>
+            <p class="hint">At least {{ min_password }} characters, different from the current one.</p>
+          </div>
+          <div class="field">
+            <label for="confirm">Repeat new password</label>
+            <input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="{{ min_password }}" required data-pw>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">{{ icon('check') }}<span class="label">Update password</span></button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card settings-section" id="devices">
+      <div class="section-head">
+        <h2>{{ icon('shield', 'icon icon-sm') }} Signed-in devices</h2>
+        <p class="muted small">Each sign-in lasts {{ session_hours }} hours or until you log out. Lost a device or used a shared computer? Sign the others out.</p>
+      </div>
+      {% macro device_row(s) %}
+        <li>
+          <span class="device-icon">{{ icon('cpu', 'icon icon-sm') }}</span>
+          <div class="device-text">
+            <span><strong>{{ s.device or 'Device not recorded' }}</strong>{% if s.id == current_session_id %} <span class="badge badge-brand">This device</span>{% endif %}</span>
+            <span class="muted small">Signed in {{ s.created_at.strftime('%b %-d, %H:%M') }} · expires {{ s.expires_at.strftime('%b %-d, %H:%M') }}</span>
+          </div>
+        </li>
+      {% endmacro %}
+      {# This device first, then the most recent others; long lists fold. #}
+      {% set ordered = active_sessions|selectattr('id', 'equalto', current_session_id)|list + active_sessions|rejectattr('id', 'equalto', current_session_id)|list %}
+      <ul class="device-list">
+        {% for s in ordered[:5] %}{{ device_row(s) }}{% endfor %}
+      </ul>
+      {% if ordered|length > 5 %}
+      <details class="device-more">
+        <summary>Show {{ ordered|length - 5 }} more sign-in{{ '' if ordered|length == 6 else 's' }}</summary>
+        <ul class="device-list">
+          {% for s in ordered[5:] %}{{ device_row(s) }}{% endfor %}
+        </ul>
+      </details>
       {% endif %}
-    </ul>
-  </aside>
+      {% set others = active_sessions|length - (1 if current_session_id else 0) %}
+      <form method="post" action="/account/sessions/sign-out-others" class="form-actions"
+            {% if others > 0 %}data-confirm="Sign out of {{ others }} other device{{ '' if others == 1 else 's' }}?"{% endif %}>
+        <button type="submit" class="btn btn-secondary" {% if others <= 0 %}disabled title="No other devices are signed in"{% endif %}>{{ icon('logout') }}<span class="label">Sign out all other devices{% if others > 0 %} ({{ others }}){% endif %}</span></button>
+      </form>
+    </section>
+
+    <section class="card settings-section" id="account">
+      <div class="section-head">
+        <h2>{{ icon('info', 'icon icon-sm') }} Account</h2>
+      </div>
+      <dl class="facts">
+        <div><dt>Role</dt><dd>{{ 'Administrator' if user.is_admin else 'Volunteer' }}</dd></div>
+        <div><dt>Member since</dt><dd>{{ user.created_at.strftime('%B %-d, %Y') }}</dd></div>
+        <div><dt>Saved sheets</dt><dd><a href="/sheets">{{ saved_count }}</a></dd></div>
+        <div><dt>Password storage</dt><dd>Argon2 hash only, never plain text</dd></div>
+      </dl>
+      <p class="muted small settings-note">
+        {% if user.is_admin %}
+        The administrator account was created once on the server and has no web reset, so keep your password somewhere safe.
+        {% else %}
+        Forgot your password? Ask the desk administrator to reset it. Your saved sheets are visible only to you.
+        {% endif %}
+      </p>
+    </section>
+
+    {% if user.is_admin %}
+    <section class="card settings-section" id="admin">
+      <div class="section-head">
+        <h2>{{ icon('users', 'icon icon-sm') }} Administration</h2>
+        <p class="muted small">Volunteer accounts are managed on the Accounts page.</p>
+      </div>
+      <div class="admin-links">
+        <a class="admin-link" href="/admin/users">{{ icon('plus') }}<span><strong>Create a volunteer</strong><small>Name, username, optional contact, first password</small></span></a>
+        <a class="admin-link" href="/admin/users">{{ icon('edit') }}<span><strong>Edit details</strong><small>Change a volunteer's name or contact</small></span></a>
+        <a class="admin-link" href="/admin/users">{{ icon('key') }}<span><strong>Reset a password</strong><small>Signs them out everywhere</small></span></a>
+        <a class="admin-link" href="/admin/users">{{ icon('trash') }}<span><strong>Remove a volunteer</strong><small>Deletes their sheets and sessions</small></span></a>
+      </div>
+    </section>
+    {% endif %}
+  </div>
 </div>
 {% endblock %}

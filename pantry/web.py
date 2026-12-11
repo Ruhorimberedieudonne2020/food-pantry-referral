@@ -26,6 +26,7 @@ MESSAGES = {
     "password-reset": ("success", "Password reset. The volunteer was signed out everywhere."),
     "signed-out": ("info", "You have been signed out."),
     "profile-saved": ("success", "Your details were saved."),
+    "others-signed-out": ("success", "Signed out of all other devices. This one stays signed in."),
     "user-updated": ("success", "Volunteer details updated."),
 }
 

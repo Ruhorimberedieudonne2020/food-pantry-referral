@@ -33,7 +33,7 @@ def test_change_password_keeps_this_session_and_signs_out_others(volunteer, make
     login(other_browser, *VOLUNTEER)
 
     r = volunteer.post("/account/password", data={"current_password": VOLUNTEER[1], "new_password": "brand-new-pass", "confirm": "brand-new-pass"})
-    assert r.status_code == 303 and r.headers["location"] == "/account?msg=password-changed"
+    assert r.status_code == 303 and r.headers["location"] == "/account?msg=password-changed#password"
 
     assert volunteer.get("/dashboard").status_code == 200            # this browser stays in
     assert other_browser.get("/dashboard").headers["location"] == "/login"  # other one is out
@@ -66,7 +66,7 @@ def test_admin_can_change_own_password(admin, make_client):
     assert 'href="/account"' in page and "Change my password" in page
 
     r = admin.post("/account/password", data={"current_password": ADMIN[1], "new_password": "new-admin-pass", "confirm": "new-admin-pass"})
-    assert r.status_code == 303 and r.headers["location"] == "/account?msg=password-changed"
+    assert r.status_code == 303 and r.headers["location"] == "/account?msg=password-changed#password"
     assert admin.get("/admin/users").status_code == 200              # still signed in, still admin
     fresh = make_client()
     assert login(fresh, *ADMIN).status_code == 401                   # old password fails

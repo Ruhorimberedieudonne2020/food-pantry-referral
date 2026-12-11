@@ -4,7 +4,7 @@ one-time CLI command (first admin) or by an admin."""
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .auth import (
@@ -20,7 +20,7 @@ from .auth import (
 )
 from .cli import MIN_PASSWORD, validate_password, validate_profile
 from .db import get_db
-from .models import AuthSession, User
+from .models import STATUS_SAVED, AuthSession, Sheet, User
 from .security import hash_password, verify_password
 from .web import render
 
@@ -54,7 +54,7 @@ def login(
     if not verify_password(password, account.password_hash if account else None):
         return render(request, "login.html", error=LOGIN_FAILED, username=username, status_code=401)
 
-    token = create_session(db, account)
+    token = create_session(db, account, request.headers.get("user-agent"))
     response = RedirectResponse("/dashboard", status_code=303)
     set_session_cookie(response, token)
     return response
@@ -68,9 +68,32 @@ def logout(request: Request, db: Session = Depends(get_db), _user: User = Depend
     return response
 
 
+def _settings_page(request: Request, db: Session, user: User, current: AuthSession | None,
+                   status_code: int = 200, **ctx):
+    """The Settings page: profile, password, signed-in devices, and account
+    facts. Every value comes from the signed-in user's own rows."""
+    sessions = db.scalars(
+        select(AuthSession).where(AuthSession.user_id == user.id).order_by(AuthSession.created_at.desc())
+    ).all()
+    active_sessions = [s for s in sessions if s.is_active]
+    saved_count = db.scalar(
+        select(func.count()).select_from(Sheet).where(Sheet.owner_id == user.id, Sheet.status == STATUS_SAVED)
+    )
+    return render(
+        request, "account.html", user=user, active="account", min_password=MIN_PASSWORD,
+        active_sessions=active_sessions, current_session_id=current.id if current else None,
+        saved_count=saved_count, status_code=status_code, **ctx,
+    )
+
+
 @router.get("/account")
-def account_page(request: Request, user: User = Depends(get_current_user)):
-    return render(request, "account.html", user=user, active="account", min_password=MIN_PASSWORD)
+def account_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    session_row: AuthSession | None = Depends(get_current_session),
+):
+    return _settings_page(request, db, user, session_row)
 
 
 @router.post("/account/password")
@@ -84,10 +107,7 @@ def change_password(
     session_row: AuthSession | None = Depends(get_current_session),
 ):
     def fail(message: str):
-        return render(
-            request, "account.html", user=user, active="account",
-            min_password=MIN_PASSWORD, error=message, status_code=400,
-        )
+        return _settings_page(request, db, user, session_row, error=message, status_code=400)
 
     if not verify_password(current_password, user.password_hash):
         return fail("Your current password is not correct.")
@@ -102,7 +122,7 @@ def change_password(
     # browser stays signed in.
     revoke_user_sessions(db, user.id, keep_session_id=session_row.id if session_row else None)
     db.commit()
-    return RedirectResponse("/account?msg=password-changed", status_code=303)
+    return RedirectResponse("/account?msg=password-changed#password", status_code=303)
 
 
 @router.post("/account/profile")
@@ -112,14 +132,26 @@ def update_own_profile(
     contact: str = Form(""),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
+    session_row: AuthSession | None = Depends(get_current_session),
 ):
     full_name, contact_clean, error = validate_profile(full_name, contact)
     if error:
-        return render(
-            request, "account.html", user=user, active="account", min_password=MIN_PASSWORD,
-            profile_error=error, profile={"full_name": full_name, "contact": contact}, status_code=400,
+        return _settings_page(
+            request, db, user, session_row, status_code=400,
+            profile_error=error, profile={"full_name": full_name, "contact": contact},
         )
     user.full_name = full_name
     user.contact = contact_clean
     db.commit()
     return RedirectResponse("/account?msg=profile-saved", status_code=303)
+
+
+@router.post("/account/sessions/sign-out-others")
+def sign_out_other_devices(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    session_row: AuthSession | None = Depends(get_current_session),
+):
+    revoke_user_sessions(db, user.id, keep_session_id=session_row.id if session_row else None)
+    db.commit()
+    return RedirectResponse("/account?msg=others-signed-out#devices", status_code=303)

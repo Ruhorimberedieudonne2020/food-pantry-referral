@@ -22,9 +22,10 @@
         <a href="/sheets" class="{{ 'active' if active == 'sheets' }}">{{ icon('file') }}<span><span class="hide-phone">Saved s</span><span class="show-phone">S</span>heets</span></a>
         <a href="/directory" class="{{ 'active' if active == 'directory' }}">{{ icon('book') }}<span>Directory</span></a>
         {% if user.is_admin %}<a href="/admin/users" class="{{ 'active' if active == 'accounts' }}">{{ icon('users') }}<span>Accounts</span></a>{% endif %}
+        <a href="/account" class="{{ 'active' if active == 'account' }}">{{ icon('settings') }}<span>Settings</span></a>
       </nav>
       <div class="usermenu">
-        <a href="/account" class="userchip {{ 'active' if active == 'account' }}" title="Account settings">
+        <a href="/account" class="userchip {{ 'active' if active == 'account' }}" title="Settings">
           <span class="avatar">{{ user.display_name[:1]|upper }}</span>
           <span class="userchip-text"><strong>{{ user.display_name }}</strong><small>{{ 'Administrator' if user.is_admin else 'Volunteer' }}</small></span>
         </a>
@@ -84,7 +85,7 @@
     });
     // Password helpers: generate a strong readable password into both fields, show/hide.
     document.querySelectorAll('form[data-password-form]').forEach(function (form) {
-      var inputs = form.querySelectorAll('input[name=password], input[name=confirm]');
+      var inputs = form.querySelectorAll('input[name=password], input[name=confirm], input[data-pw]');
       var toggle = form.querySelector('[data-toggle-password]');
       function show(on) {
         inputs.forEach(function (i) { i.type = on ? 'text' : 'password'; });
