@@ -38,16 +38,16 @@ SYSTEM_PROMPT = (
 # Two worked examples (made-up pantries) steer the small model to the format.
 _EXAMPLES = [
     (
-        "Elm Park Pantry | Friday 2:00 p.m. to 4:00 p.m. | 7 Elm Road | 555-0001 | "
+        "Elm Park Pantry | Friday 2:00 p.m. to 4:00 p.m. | 7 Elm Road | 202-555-0001 | "
         "Bring a photo ID | Use the main door",
-        "Elm Park Pantry: Friday, 2:00 p.m. to 4:00 p.m., at 7 Elm Road. Call 555-0001. "
+        "Elm Park Pantry: Friday, 2:00 p.m. to 4:00 p.m., at 7 Elm Road. Call 202-555-0001. "
         "Bring a photo ID. Use the main door.",
     ),
     (
         "Oak Hill Food Closet | Sunday 9:00 a.m. to 11:00 a.m. | 52 Oak Hill Drive (church hall) | "
-        "555-0002 | No ID needed; bring a bag | Knock at the green door",
+        "202-555-0002 | No ID needed; bring a bag | Knock at the green door",
         "Oak Hill Food Closet: Sunday, 9:00 a.m. to 11:00 a.m., at 52 Oak Hill Drive (church hall). "
-        "Call 555-0002. No ID is needed; bring a bag. Knock at the green door.",
+        "Call 202-555-0002. No ID is needed; bring a bag. Knock at the green door.",
     ),
 ]
 
@@ -154,7 +154,7 @@ def generate_sheet(rows: list[Pantry], neighborhood: str, day_name: str) -> Gene
     return gen
 
 
-PHONE_RE = re.compile(r"\b\d{3}-\d{4}\b")
+PHONE_RE = re.compile(r"\b(?:\d{3}-)?\d{3}-\d{4}\b")  # 202-555-0142 or 555-0142
 ENTRY_RE = re.compile(r"^\s*\d+\.\s", re.MULTILINE)
 
 

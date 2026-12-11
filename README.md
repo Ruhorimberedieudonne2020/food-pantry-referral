@@ -23,29 +23,42 @@ A volunteer turns a neighborhood and a pickup time into a checked referral sheet
 
 ### One example
 
-1. **The volunteer enters** neighborhood `Hope Street` and pickup window `Tuesday after 5:00 p.m.`
-2. **The app filters the directory** in the database. Only pantries in that neighborhood whose hours overlap the window are kept:
+1. **The volunteer enters** area `Northwest DC` and pickup window `Monday, 9:00 a.m. or later`.
+2. **The app filters the directory** in the database. Only pantries in that area whose hours overlap the window are kept:
 
-   | Pantry | Neighborhood | Hours | Phone | Result |
+   | Pantry | Area | Hours | Phone | Result |
    |---|---|---|---|---|
-   | Hope Street Cupboard | Hope Street | Tue 5:30-7:30 p.m. | 555-0142 | **Kept** |
-   | Grace Hall Pantry | Hope Street | Tue 6:00-8:00 p.m. | 555-0163 | **Kept** |
-   | Hope Street Morning Table | Hope Street | Tue 9:00-11:00 a.m. | 555-0151 | Dropped: closed by 5 p.m. |
-   | River Market Pantry | Hope Street | Wed 10 a.m.-1 p.m. | 555-0177 | Dropped: wrong day |
-   | West End Food Shelf | West End | Tue 4:00-6:00 p.m. | 555-0190 | Dropped: wrong area |
+   | Bread for the City Northwest | Northwest DC | Mon 9:00 a.m.-3:00 p.m. | 202-265-2400 | **Kept** |
+   | Martha's Table Market at The Maycroft | Northwest DC | Mon 11:00 a.m.-4:00 p.m. | 202-328-6608 | **Kept** |
+   | Cardinal Cupboard (CUA, McMahon Hall) | Northeast DC (CUA campus) | Mon 1:00-5:00 p.m. | 202-319-5575 | Dropped: wrong area |
+   | Bread for the City Southeast | Southeast DC | Mon 9:00 a.m.-3:00 p.m. | 202-265-2400 | Dropped: wrong area |
 
-   *(Seed data for the prototype, last verified Nov 18, 2026. Not a live directory.)*
+   *(Real DC pantries from their public listings, checked December 11, 2026. Hours change, so the sheet always tells the person to call first. Sources are under [Directory data](#directory-data).)*
 
-3. **The model writes the sheet.** Only the two kept rows go to the private vLLM server, one request per pantry, sent at the same time. The model rewrites each pantry's row as a plain-language paragraph. The app adds the count line, the numbering in opening order, and the date line. This is the actual output from the deployed system:
+3. **The model writes the sheet.** Only the two kept rows go to the private vLLM server, one request per pantry, sent at the same time. The model rewrites each pantry's row as a plain-language paragraph. The app adds the count line, the numbering in opening order, and the date line. This is actual output from the private vLLM server on AWS (all automatic checks passed):
 
-   > 2 pantries near Hope Street are open on Tuesday.
+   > 2 pantries near Northwest DC are open on Monday.
    >
-   > 1. Hope Street Cupboard: Tuesday, 5:30 p.m. to 7:30 p.m., at 120 Hope Street. Call 555-0142. Bring a photo ID. Use the side door and ask for the cupboard line.
-   > 2. Grace Hall Pantry: Tuesday, 6:00 p.m. to 8:00 p.m., at 48 Hope Street (Grace Hall basement). Call 555-0163. No ID required; bring your own bags. Enter from the parking lot.
+   > 1. Bread for the City Northwest: Monday, 9:00 a.m. to 3:00 p.m., at 1525 7th St NW. Call 202-265-2400. Bring a cart or reusable bags if possible. Start at the Food Check-in desk. Groceries once per month.
+   > 2. Martha's Table Market at The Maycroft: Monday, 11:00 a.m. to 4:00 p.m., at 1474 Columbia Road NW. Call 202-328-6608. Bring a photo ID and proof of address. Free groceries with fresh fruits and vegetables.
    >
-   > These hours were last checked on November 18, 2026. If you can, call before you go.
+   > These hours were last checked on December 11, 2026. If you can, call before you go.
 
 4. **The volunteer uses the output to finish the task.** The kept rows stay on screen next to the draft, and the volunteer checks each address, time, and phone number against them. If anything doesn't match, they press **Discard**. If it all matches, they press **Save** and hand the sheet to the person. The saved sheet is still on their account after they log out and after the app restarts, so the next call does not start from scratch.
+
+### Directory data
+
+The directory holds real food pantries that Catholic University students can reach: the campus pantry and four free grocery sites run by two DC nonprofits. Each opening day is one row (23 rows, 5 pantries, 3 areas). The details come from the organizations' own pages where they could be read, and from public food-help listings otherwise. Hours change, so every sheet ends with "call before you go", and the desk should re-check the rows each semester (`python -m pantry.cli seed-directory` reloads [pantry/seed_directory.json](pantry/seed_directory.json)).
+
+| Pantry | Address | Hours in the directory | Phone | Source |
+|---|---|---|---|---|
+| Cardinal Cupboard (CUA Campus Ministry) | McMahon Hall, Room B05, 620 Michigan Ave NE | Mon-Fri 1-5 p.m. during the semester (closed in summer) | 202-319-5575 (Campus Ministry) | [Campus Ministry page](https://ministry.catholic.edu/serve/charitable-services/cardinal-cupboard/index.html) (location), [Lemontree listing](https://www.foodhelpline.org/resources/the-cardinal-cupboard) (hours), [Campus Ministry contact](https://ministry.catholic.edu/about-us/contact-us/index.html) (phone) |
+| Bread for the City Northwest | 1525 7th St NW | Mon-Thu 9 a.m.-3 p.m. | 202-265-2400 | [breadforthecity.org/food](https://breadforthecity.org/food/) |
+| Bread for the City Southeast | 1700 Marion Barry Ave SE | Mon-Thu 9 a.m.-3 p.m. | 202-265-2400 | [breadforthecity.org/food](https://breadforthecity.org/food/) |
+| Martha's Table Market at The Maycroft | 1474 Columbia Road NW | Mon-Fri 11 a.m.-4 p.m. | 202-328-6608 | [marthastable.org/markets](https://marthastable.org/markets/) |
+| Martha's Table Market at The Commons | 2375 Elvans Road SE | Mon-Fri 11 a.m.-4 p.m. | 202-328-6608 | [marthastable.org/markets](https://marthastable.org/markets/) |
+
+The Cardinal Cupboard's semester hours come from a third-party listing because the university page showed only "Closed for the Summer" when checked. Confirm them with Campus Ministry. Pantries that open only on certain weeks of the month (for example, some parish pantries in Brookland) are left out because the directory stores weekly hours. The automated tests use a separate made-up directory ([tests/sample_directory.json](tests/sample_directory.json)), so they don't depend on real listings.
 
 ### Cloud resources
 
@@ -206,7 +219,7 @@ Screenshots of the current design are in [docs/screenshots/ui/](docs/screenshots
 | `pantry/chat.py` | Help assistant: `/chat` route, built-in help guide, role-aware system prompt, reply cleanup |
 | `pantry/models.py` | Tables: `users`, `sessions`, `pantries`, `sheets` |
 | `pantry/cli.py` | `init-db`, `seed-directory`, `create-admin` |
-| `pantry/seed_directory.json` | Sample directory (seed data, not a live directory) |
+| `pantry/seed_directory.json` | Pantry directory: real DC pantries near CUA, checked Dec 11, 2026 (see [Directory data](#directory-data)) |
 | `tests/test_verification.py` | Tests that mirror the assignment's verification steps |
 | `tests/test_features.py` | Tests for password change and reset, password rules, search, delete, dashboard, directory, error pages |
 | `pantry/templates/`, `pantry/static/style.css` | Server-rendered pages and one stylesheet (no external fonts, CDNs, or frameworks) |
@@ -223,7 +236,7 @@ python -m pantry.cli init-db
 python -m pantry.cli seed-directory
 python -m pantry.cli create-admin
 uvicorn pantry.main:app --reload     # open http://127.0.0.1:8000
-python -m pytest -q                  # 82 tests, uses a fake model
+python -m pytest -q                  # 83 tests, uses a fake model
 ```
 
 Generating a sheet locally needs a reachable vLLM server in `VLLM_BASE_URL`. Everything else works without one.
@@ -302,7 +315,7 @@ The command prompts for a username and a password, typed twice. It saves the acc
 ### 6. Run the workflow
 
 1. Open `http://<APP_PUBLIC_IP>/` and sign in as the admin. Create a volunteer account under **Accounts**.
-2. In a separate browser session (a private window), sign in as the volunteer. Choose Hope Street, Tuesday, 17:00–23:59 and press **Write referral sheet**. Check the draft against the rows and checks shown, then press **Save sheet**.
+2. In a separate browser session (a private window), sign in as the volunteer. Choose Northwest DC, Monday, 09:00–23:59 and press **Write referral sheet**. Check the draft against the rows and checks shown, then press **Save sheet**.
 3. App logs, including the vLLM timing line: `sudo journalctl -u pantry -f`.
 
 ### 7. Shut down resources that incur charges
@@ -322,7 +335,7 @@ aws rds delete-db-instance --db-instance-identifier <DB_INSTANCE_ID> --skip-fina
 
 ## Deployment checks
 
-All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). Screenshots are in [docs/screenshots/](docs/screenshots/). Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 82 tests) covers the same steps on SQLite and PostgreSQL.
+All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). Screenshots are in [docs/screenshots/](docs/screenshots/). Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 83 tests) covers the same steps on SQLite and PostgreSQL.
 
 | # | Check | Expected | Result on AWS |
 |---|---|---|---|
@@ -352,7 +365,7 @@ Log lines for the re-run are in [docs/deployment-evidence.md](docs/deployment-ev
 
 ## Operational measurement
 
-One traced request from the app to vLLM: Hope Street, Tuesday 17:00–23:59, which keeps 2 pantries. The app logs this line for every sheet (`sudo journalctl -u pantry`):
+One traced request from the app to vLLM: Hope Street, Tuesday 17:00–23:59, which keeps 2 pantries (measured with the earlier made-up directory; the code path is the same). The app logs this line for every sheet (`sudo journalctl -u pantry`):
 
 ```
 INFO pantry.llm vllm_request model=Qwen/Qwen2.5-0.5B-Instruct rows=2 calls=2 latency_ms=11702 prompt_tokens=751 completion_tokens=122
@@ -370,7 +383,7 @@ INFO pantry.llm vllm_request model=Qwen/Qwen2.5-0.5B-Instruct rows=2 calls=2 lat
 
 ## Design decision: what limits throughput at 20× load
 
-**The CPU-only vLLM server limits throughput first.** Measured on the deployed system: Hope Street sheets (2 vLLM calls each) sent at the same time from the app host, using the app's own `generate_sheet` code:
+**The CPU-only vLLM server limits throughput first.** Measured on the deployed system with the earlier made-up directory: Hope Street sheets (2 vLLM calls each) sent at the same time from the app host, using the app's own `generate_sheet` code:
 
 | Sheets at once | vLLM calls | Median time per sheet | Sheets per minute | Completion tokens/s | Draft checks passed |
 |---|---|---|---|---|---|

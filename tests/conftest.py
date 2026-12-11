@@ -13,6 +13,8 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from pantry import db as dbmod  # noqa: E402
+from pathlib import Path  # noqa: E402
+
 from pantry.cli import seed_directory  # noqa: E402
 from pantry.llm import Generation  # noqa: E402
 from pantry.main import app  # noqa: E402
@@ -22,6 +24,7 @@ from pantry.security import hash_password  # noqa: E402
 
 ADMIN = ("admin", "admin-pass")
 VOLUNTEER = ("vol1", "vol-pass")
+SAMPLE_DIRECTORY = Path(__file__).with_name("sample_directory.json")
 
 
 def fake_generator(rows, neighborhood, day_name):
@@ -37,7 +40,7 @@ def fresh_db():
     dbmod.Base.metadata.drop_all(dbmod.engine)
     dbmod.init_db()
     with dbmod.SessionLocal() as s:
-        seed_directory(s)
+        seed_directory(s, SAMPLE_DIRECTORY)  # fixed made-up rows, so tests don't depend on real listings
         s.add(User(username=ADMIN[0], password_hash=hash_password(ADMIN[1]), role=ROLE_ADMIN))
         s.commit()
     yield

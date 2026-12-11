@@ -1,7 +1,7 @@
 """Shell commands run on the app host:
 
     python -m pantry.cli init-db          create the tables
-    python -m pantry.cli seed-directory   load the sample pantry directory
+    python -m pantry.cli seed-directory   load the pantry directory (real DC pantries)
     python -m pantry.cli create-admin     one-time: create the first admin
 """
 
@@ -138,7 +138,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m pantry.cli")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("init-db", help="create database tables")
-    sub.add_parser("seed-directory", help="load the sample pantry directory")
+    sub.add_parser("seed-directory", help="load the pantry directory (real DC pantries)")
     sub.add_parser("create-admin", help="one-time: create the first admin account")
     args = parser.parse_args(argv)
 

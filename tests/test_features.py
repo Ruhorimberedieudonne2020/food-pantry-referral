@@ -141,3 +141,24 @@ def test_error_pages_are_styled(volunteer, make_client):
     r = volunteer.get("/sheets/99999")
     assert r.status_code == 404 and "Not found" in r.text
     assert "Sign-in required" in make_client().post("/referrals", data=HOPE).text
+
+
+def test_real_directory_loads_and_ten_digit_phones_are_checked(fresh_db):
+    """The shipped directory (real DC pantries) loads, and the sheet check
+    understands 10-digit phone numbers: a correct one passes, an invented one fails."""
+
+    from pantry import db as dbmod
+    from pantry.cli import seed_directory
+    from pantry.llm import check_sheet
+    from pantry.models import Pantry
+
+    with dbmod.SessionLocal() as s:
+        assert seed_directory(s) == 23
+        hoods = {p.neighborhood for p in s.query(Pantry)}
+        assert "Northeast DC (CUA campus)" in hoods
+        rows = [p for p in s.query(Pantry) if p.name == "Bread for the City Northwest" and p.weekday == 0]
+        good = ("Bread for the City Northwest: Monday, 9:00 a.m. to 3:00 p.m., at 1525 7th St NW. "
+                "Call 202-265-2400.")
+        assert all(c["ok"] for c in check_sheet(good, rows))
+        bad = check_sheet(good + " Or call 202-555-9999.", rows)
+        assert any(not c["ok"] and "202-555-9999" in c["text"] for c in bad)
