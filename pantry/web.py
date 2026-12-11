@@ -16,6 +16,19 @@ templates = Jinja2Templates(directory=str(Path(__file__).with_name("templates"))
 templates.env.globals["fmt_time"] = fmt_time
 templates.env.globals["session_hours"] = settings.session_hours
 
+
+def _asset_version() -> str:
+    """Short hash of the stylesheet. It goes into the stylesheet URL
+    (style.css?v=...), so browsers fetch the new file after every deploy
+    instead of reusing a cached old one."""
+    import hashlib
+
+    css = Path(__file__).with_name("static") / "style.css"
+    return hashlib.sha256(css.read_bytes()).hexdigest()[:10]
+
+
+templates.env.globals["asset_version"] = _asset_version()
+
 MESSAGES = {
     "saved": ("success", "Sheet saved. You can find it under Saved sheets."),
     "discarded": ("info", "Draft discarded. Nothing was saved."),

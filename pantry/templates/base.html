@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Pantry Referral Guide{% endblock %}</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23136f4f'/%3E%3Cpath d='M15 25a8 8 0 0 1-1.4-15.9C20 8 21.7 7.4 24 4.5c1.1 2.3 2.3 4.8 2.3 9.1C26.3 19.9 20.9 25 15 25z' fill='%23fff'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v={{ asset_version }}">
 </head>
 <body class="{% block body_class %}{% endblock %}">
 {% if user %}

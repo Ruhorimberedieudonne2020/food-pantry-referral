@@ -84,3 +84,11 @@ def test_long_device_list_folds_after_five(volunteer, make_client):
     assert page.count('class="device-icon"') == 7                      # all listed...
     assert "Show 2 more sign-ins" in page                               # ...but 2 folded away
     assert page.index("This device") < page.index("Show 2 more")       # this device is shown first
+
+
+def test_stylesheet_url_is_versioned_so_browsers_refetch_after_deploy(make_client):
+    import re
+    page = make_client().get("/login").text
+    m = re.search(r'href="/static/style\.css\?v=([0-9a-f]{10})"', page)
+    assert m
+    assert make_client().get(f"/static/style.css?v={m.group(1)}").status_code == 200
