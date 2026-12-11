@@ -35,7 +35,7 @@ A volunteer turns a neighborhood and a pickup time into a checked referral sheet
 
    *(Real DC pantries from their public listings, checked December 11, 2026. Hours change, so the sheet always tells the person to call first. Sources are under [Directory data](#directory-data).)*
 
-3. **The model writes the sheet.** Only the two kept rows go to the private vLLM server, one request per pantry, sent at the same time. The model rewrites each pantry's row as a plain-language paragraph. The app adds the count line, the numbering in opening order, and the date line. This is actual output from the private vLLM server on AWS (all automatic checks passed):
+3. **The model writes the sheet.** Only the two kept rows go to the private vLLM server, one request per pantry, sent at the same time. If a paragraph comes back without the pantry's name, address, phone, or opening time, the app asks once more for that pantry only and keeps the more complete answer. The model rewrites each pantry's row as a plain-language paragraph. The app adds the count line, the numbering in opening order, and the date line. This is actual output from the private vLLM server on AWS (all automatic checks passed):
 
    > 2 pantries near Northwest DC are open on Monday.
    >
@@ -48,7 +48,7 @@ A volunteer turns a neighborhood and a pickup time into a checked referral sheet
 
 ### Directory data
 
-The directory holds real food pantries across the DMV that Catholic University students can reach, because students live in DC, Maryland, and Virginia: the campus pantry, four free grocery sites in DC, two weekly church pantries in Hyattsville, MD (next to Northeast DC), and two large pantries in Northern Virginia. Each opening day is one row (36 rows, 9 pantries, 6 areas). The details come from the organizations' own pages or county pages where they could be read, and from public food-help listings otherwise. Hours change, so every sheet ends with "call before you go", and the desk should re-check the rows each semester (`python -m pantry.cli seed-directory` reloads [pantry/seed_directory.json](pantry/seed_directory.json)).
+The directory holds real food pantries across the DMV that Catholic University students can reach, because students live in DC, Maryland, and Virginia: the campus pantry, four free grocery sites in DC, 15 walk-in pantries in Maryland (Montgomery and Prince George's counties), and two large pantries in Northern Virginia. Each opening day is one row (64 rows, 22 pantries, 7 areas). The details come from the organizations' own pages and from county lists (Montgomery County's 2026 "Grab 'n' Go" walk-in list and the Prince George's County Council food list) where they could be read, and from public food-help listings otherwise. Hours change, so every sheet ends with "call before you go", and the desk should re-check the rows each semester (`python -m pantry.cli seed-directory` reloads [pantry/seed_directory.json](pantry/seed_directory.json)).
 
 | Pantry | Address | Hours in the directory | Phone | Source |
 |---|---|---|---|---|
@@ -59,10 +59,23 @@ The directory holds real food pantries across the DMV that Catholic University s
 | Martha's Table Market at The Commons | 2375 Elvans Road SE | Mon-Fri 11 a.m.-4 p.m. | 202-328-6608 | [marthastable.org/markets](https://marthastable.org/markets/) |
 | Ager Road United Methodist Church Pantry | 6301 Ager Rd, Hyattsville, MD 20782 | Thu 9-11 a.m. | 301-422-2131 | [Prince George's County Council food list](https://pgccouncil.us/1167/Food-Distribution-Services) |
 | Church of the Living God Pantry | 1417 Chillum Rd, Hyattsville, MD 20782 | Sat 10 a.m.-12 p.m. | 301-559-8893 ext. 109 | [Prince George's County Council food list](https://pgccouncil.us/1167/Food-Distribution-Services) |
+| College Park Community Food Bank | 3621 Campus Drive, College Park, MD 20740 | Sat 9:30-11 a.m. | 301-364-4931 | [collegeparkfoodbank.com](http://www.collegeparkfoodbank.com/) (hours, no papers needed), [Prince George's County Council food list](https://pgccouncil.us/1167/Food-Distribution-Services); phone from food-help listings |
+| Community Outreach and Development CDC | 4719 Marlboro Pike, Capitol Heights, MD 20743 | Mon-Fri 9 a.m.-5 p.m. | 301-735-0121 | [Prince George's County Council food list](https://pgccouncil.us/1167/Food-Distribution-Services) |
+| United Communities Against Poverty | 1400 Doewood Lane, Capitol Heights, MD 20743 | Mon-Fri 9:30 a.m.-2:30 p.m. | 301-322-5700 | [Prince George's County Council food list](https://pgccouncil.us/1167/Food-Distribution-Services) |
+| St. Camillus Food Pantry | 1500 St Camillus Dr, Silver Spring, MD 20903 | Fri 4-6 p.m., Sat 10 a.m.-12 p.m. | 301-434-8400 (parish office) | [stcamillusfoodpantry.org](https://www.stcamillusfoodpantry.org/contact), [Montgomery County Grab 'n' Go list (2026)](https://assets.montgomerycountymd.gov/files/2026-06/Grab%20%E2%80%98n%E2%80%99%20Go%20Food%20Resources_Downcounty.pdf) |
+| Adventist Community Services of Greater Washington | 501 Sligo Ave, Silver Spring, MD 20910 | Mon-Thu 10 a.m.-12 p.m. | 301-585-6556 | [Montgomery County Grab 'n' Go list (2026)](https://assets.montgomerycountymd.gov/files/2026-06/Grab%20%E2%80%98n%E2%80%99%20Go%20Food%20Resources_Downcounty.pdf) |
+| AfriThrive Food Distribution | 3132 Bel Pre Road, Silver Spring, MD 20906 | Fri 9-11 a.m. | 240-706-1517 | [Montgomery County Grab 'n' Go list (2026)](https://assets.montgomerycountymd.gov/files/2026-06/Grab%20%E2%80%98n%E2%80%99%20Go%20Food%20Resources_Downcounty.pdf) |
+| American Diversity Group Food Distribution | 12214 Plum Orchard Drive, Silver Spring, MD 20904 | Sat and Sun 10 a.m.-12 p.m. | 240-330-9421 | [Montgomery County Grab 'n' Go list (2026)](https://assets.montgomerycountymd.gov/files/2026-06/Grab%20%E2%80%98n%E2%80%99%20Go%20Food%20Resources_Downcounty.pdf) |
+| First Baptist Church of Silver Spring | 828 Wayne Avenue, Silver Spring, MD 20910 | Sat 10 a.m.-12 p.m. | 301-754-1100 | [Montgomery County Grab 'n' Go list (2026)](https://assets.montgomerycountymd.gov/files/2026-06/Grab%20%E2%80%98n%E2%80%99%20Go%20Food%20Resources_Downcounty.pdf) |
+| Iglesia Cristiana Canaan | 8609 Greenwood Ave, Takoma Park, MD 20912 | Fri 4:30-6:30 p.m., Sun 8:30-9:30 a.m. | 301-330-0222 (Nourish Now) | [Montgomery County Grab 'n' Go list (2026)](https://assets.montgomerycountymd.gov/files/2026-06/Grab%20%E2%80%98n%E2%80%99%20Go%20Food%20Resources_Downcounty.pdf) |
+| City of Light Helping Hand Food Pantry | 520 Randolph Road, Silver Spring, MD 20904 | Sun 12-2:30 p.m. | 301-467-6646 | [Montgomery County Grab 'n' Go list (2026)](https://assets.montgomerycountymd.gov/files/2026-06/Grab%20%E2%80%98n%E2%80%99%20Go%20Food%20Resources_Downcounty.pdf) |
+| Catholic Charities Montgomery County Family Center | 12247 Georgia Avenue, Silver Spring, MD 20902 | Tue and Thu 9-11:30 a.m. and 1-3:30 p.m. (not the first Tue/Thu) | 301-942-1790 | [Montgomery County Grab 'n' Go list (2026)](https://assets.montgomerycountymd.gov/files/2026-06/Grab%20%E2%80%98n%E2%80%99%20Go%20Food%20Resources_Downcounty.pdf) |
+| People's Community Baptist Church | 31 Norwood Road, Silver Spring, MD 20905 | Wed 1:30-2:30 p.m. | 301-330-0222 (Nourish Now) | [Montgomery County Grab 'n' Go list (2026)](https://assets.montgomerycountymd.gov/files/2026-06/Grab%20%E2%80%98n%E2%80%99%20Go%20Food%20Resources_Downcounty.pdf) |
+| Rainbow Community Development Center | 2120-A Industrial Parkway, Silver Spring, MD 20904 | Wed 9-11 a.m. | 301-625-2561 | [Montgomery County Grab 'n' Go list (2026)](https://assets.montgomerycountymd.gov/files/2026-06/Grab%20%E2%80%98n%E2%80%99%20Go%20Food%20Resources_Downcounty.pdf) |
 | Food for Others | 2938 Prosperity Ave, Fairfax, VA 22031 | Mon-Fri 9:30 a.m.-5 p.m. | 703-207-9173 | [foodforothers.org](https://foodforothers.org/) (Northern Virginia residents; emergency food needs a referral) |
 | Arlington Food Assistance Center | 2708 S Nelson St, Arlington, VA 22206 | Mon-Fri 9 a.m.-1 p.m., Sat 9 a.m.-12 p.m. (also Tue/Thu 6-7 p.m.) | 571-384-1448 | [AFAC client policies](https://afac.org/wp-content/uploads/2025/08/AFAC-Client-Policies-English-July-2025.pdf), [211 Virginia](https://search.211virginia.org/search/aa66806d-7c2b-5847-b6e6-218c0e080c82) (Arlington residents with a referral from 703-228-1300) |
 
-The Cardinal Cupboard's semester hours come from a third-party listing because the university page showed only "Closed for the Summer" when checked. Confirm them with Campus Ministry. Pantries that open only on certain weeks of the month (for example, some parish pantries in Brookland) are left out because the directory stores weekly hours. Montgomery County and College Park pantries are left out for now: the ones found either work by appointment, gave conflicting hours, or had no listed phone number, and every sheet needs a number to call. The automated tests use a separate made-up directory ([tests/sample_directory.json](tests/sample_directory.json)), so they don't depend on real listings.
+The Cardinal Cupboard's semester hours come from a third-party listing because the university page showed only "Closed for the Summer" when checked. Confirm them with Campus Ministry. Pantries that open only on certain weeks of the month (for example, some parish pantries in Brookland) are left out because the directory stores weekly hours. Pantries that work by appointment only, or whose listings had no phone number, are also left out, because every sheet needs a number to call. Shepherd's Table in Silver Spring serves meals rather than groceries, so it is not in the directory. The automated tests use a separate made-up directory ([tests/sample_directory.json](tests/sample_directory.json)), so they don't depend on real listings.
 
 ### Cloud resources
 
@@ -142,7 +155,7 @@ The directory is seed data. The prototype does not scrape pantry websites, send 
 
 ### Interface
 
-Screenshots of the current design are in [docs/screenshots/ui/](docs/screenshots/ui/). They come from a local run of this same code on a throwaway SQLite database. The sheet in screenshot 04 is real output from the private vLLM server on AWS, reached through an SSH tunnel. The AWS deployment checks below have their own screenshots in [docs/screenshots/](docs/screenshots/), taken in the browser before the redesign.
+Screenshots of the current design are in [docs/screenshots/ui/](docs/screenshots/ui/). They come from a local run of this same code on a throwaway SQLite database loaded with the real DMV pantry directory. The sheet in screenshot 04 (Northwest DC, Monday) is real output from the private vLLM server on AWS, reached through an SSH tunnel. The AWS deployment checks below have their own screenshots in [docs/screenshots/](docs/screenshots/), taken in the browser before the redesign.
 
 | Volunteer: generated draft with automatic checks | Administrator: accounts |
 |---|---|
@@ -240,7 +253,7 @@ python -m pantry.cli init-db
 python -m pantry.cli seed-directory
 python -m pantry.cli create-admin
 uvicorn pantry.main:app --reload     # open http://127.0.0.1:8000
-python -m pytest -q                  # 83 tests, uses a fake model
+python -m pytest -q                  # 84 tests, uses a fake model
 ```
 
 Generating a sheet locally needs a reachable vLLM server in `VLLM_BASE_URL`. Everything else works without one.
@@ -339,7 +352,7 @@ aws rds delete-db-instance --db-instance-identifier <DB_INSTANCE_ID> --skip-fina
 
 ## Deployment checks
 
-All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). Screenshots are in [docs/screenshots/](docs/screenshots/). Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 83 tests) covers the same steps on SQLite and PostgreSQL.
+All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). Screenshots are in [docs/screenshots/](docs/screenshots/). Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 84 tests) covers the same steps on SQLite and PostgreSQL.
 
 | # | Check | Expected | Result on AWS |
 |---|---|---|---|

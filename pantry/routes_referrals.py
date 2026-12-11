@@ -81,7 +81,7 @@ def create_referral(
         return _form_page(
             request, db, user, form=form, no_match=True,
             error=f"No pantry in {neighborhood} is open on {WEEKDAYS[weekday]} between "
-                  f"{fmt_time(start)} and {fmt_time(end)}. No request was sent to the model.",
+                  f"{fmt_time(start)} and {fmt_time(end)}".rstrip(".") + ". No request was sent to the model.",
         )
 
     try:

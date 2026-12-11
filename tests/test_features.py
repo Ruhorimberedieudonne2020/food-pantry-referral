@@ -168,3 +168,32 @@ def test_real_directory_loads_and_ten_digit_phones_are_checked(fresh_db):
         text = ("Arlington Food Assistance Center: Tuesday, 9:00 a.m. to 1:00 p.m., at 2708 S Nelson St, "
                 "Arlington, VA 22206. Call 571-384-1448. Get a referral first by calling 703-228-1300.")
         assert all(c["ok"] for c in check_sheet(text, afac))   # the referral number comes from the row's own note
+
+
+def test_generation_retries_a_pantry_whose_paragraph_dropped_the_phone(fresh_db, monkeypatch):
+    """The small model sometimes leaves out a phone number. The app asks once
+    more for that pantry only and keeps the complete paragraph."""
+    from types import SimpleNamespace
+
+    from pantry import db as dbmod
+    from pantry import llm
+    from pantry.models import Pantry
+
+    def reply(text):
+        return SimpleNamespace(model="m", usage=SimpleNamespace(prompt_tokens=10, completion_tokens=5),
+                               choices=[SimpleNamespace(message=SimpleNamespace(content=text))])
+
+    with dbmod.SessionLocal() as s:
+        r = s.query(Pantry).first()
+        good = f"{r.name}: {r.day_name}, {llm.fmt_time(r.opens_at)}, at {r.address}. Call {r.phone}."
+        answers = iter([reply(f"{r.name}: {r.day_name}, {llm.fmt_time(r.opens_at)}, at {r.address}."), reply(good)])
+        calls = []
+        monkeypatch.setattr(llm, "_call_model", lambda row: calls.append(row) or next(answers))
+        gen = llm.generate_sheet([r], r.neighborhood, r.day_name)
+        assert len(calls) == 2 and r.phone in gen.content
+        assert all(c["ok"] for c in llm.check_sheet(gen.content, [r]))
+        assert gen.prompt_tokens == 20                     # both calls are counted
+
+        calls.clear(); answers = iter([reply(good)])
+        llm.generate_sheet([r], r.neighborhood, r.day_name)
+        assert len(calls) == 1                             # complete on the first try: no retry

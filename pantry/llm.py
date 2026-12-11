@@ -118,26 +118,52 @@ def _get_client() -> OpenAI:
     return _client
 
 
-def _generate_paragraph(r: Pantry):
-    resp = _get_client().chat.completions.create(
+def _call_model(r: Pantry):
+    return _get_client().chat.completions.create(
         model=settings.vllm_model,
         messages=build_row_messages(r),
         temperature=0.1,
         max_tokens=120,  # one paragraph; stops runaway output
     )
-    return resp
+
+
+def missing_facts(r: Pantry, paragraph: str) -> list[str]:
+    """The facts a person needs to reach the pantry that the paragraph left out."""
+    text = paragraph.lower()
+    street = r.address.split("(")[0].strip()
+    facts = (("name", r.name), ("address", street), ("phone", r.phone), ("opening time", fmt_time(r.opens_at)))
+    return [label for label, value in facts if value.lower() not in text]
+
+
+def _generate_paragraph(r: Pantry):
+    """Ask once; if the paragraph dropped the name, address, phone, or opening
+    time, ask once more for this pantry and keep the more complete answer.
+    Returns (paragraph, responses)."""
+    responses = [_call_model(r)]
+    best = clean_output(responses[0].choices[0].message.content or "")
+    gaps = missing_facts(r, best)
+    if gaps:
+        responses.append(_call_model(r))
+        retry = clean_output(responses[1].choices[0].message.content or "")
+        retry_gaps = missing_facts(r, retry)
+        log.info("vllm_retry pantry=%r missing=%s retry_missing=%s", r.name, gaps, retry_gaps)
+        if len(retry_gaps) < len(gaps):
+            best = retry
+    return best, responses
 
 
 def generate_sheet(rows: list[Pantry], neighborhood: str, day_name: str) -> Generation:
-    """One chat completion per kept pantry, sent concurrently. latency_ms is
+    """One chat completion per kept pantry, sent concurrently (plus one retry
+    for a pantry whose paragraph dropped a key fact). latency_ms is
     the wall-clock time from sending the first request to vLLM until the
     last full response arrives."""
     start = _time.perf_counter()
     with ThreadPoolExecutor(max_workers=len(rows)) as pool:
-        responses = list(pool.map(_generate_paragraph, rows))
+        results = list(pool.map(_generate_paragraph, rows))
     latency_ms = round((_time.perf_counter() - start) * 1000)
 
-    paragraphs = [clean_output(r.choices[0].message.content or "") for r in responses]
+    paragraphs = [paragraph for paragraph, _ in results]
+    responses = [resp for _, resps in results for resp in resps]
     usages = [r.usage for r in responses if r.usage]
     gen = Generation(
         content=assemble_sheet(rows, paragraphs, neighborhood, day_name),
