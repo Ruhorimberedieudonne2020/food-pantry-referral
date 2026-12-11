@@ -91,8 +91,13 @@ All three use AWS free-tier resources. The model server needs 8 GiB of memory, b
 | Everyone | Sign in with a username and password; log out from any page; **change your own password** (current password required, 8+ characters; other signed-in browsers are signed out); **edit your own details** (full name, optional contact). All of this is on one **Settings** page in the main navigation, which also lists your **signed-in devices** (browser and system, this device marked) with **Sign out all other devices** |
 | Volunteers | **Dashboard** with saved-sheet count and recent sheets · **New referral** with progress indicator · draft sheet beside the directory rows with **automatic checks** · **Save / Discard** · **Saved sheets** with search, neighborhood filter, delete · **Print** a clean sheet to hand over · read-only **Directory** |
 | Administrator | Own **dashboard**: volunteer count, volunteers signed in now, sheets saved by volunteers (counts only, never content), an **Admin tasks** list with a button for each task, and **Team at a glance** (name, sheets, last sign-in). **Accounts** page: create volunteers with a **full name** (required), username, and **optional contact phone or email** (checked for format, visible only to the admin and the account owner); **edit** a volunteer's details; edit and password reset open in a centered dialog (bottom sheet on phones) with a strong-password **Generate** button and **Show**; **reset a volunteer's password** (signs them out everywhere), delete volunteers (their sheets and sessions go too), see each account's saved sheets and last sign-in. Every admin action is enforced on the server with `require_admin` |
+| Everyone | **Help assistant**: a round *Need help?* button on every page opens a chat panel (bottom sheet on phones) with suggested questions for your role. Common how-to questions (write, save, print, find a sheet, change password, sign out devices, and for the admin: add, edit, reset, remove volunteers) are answered instantly from a built-in **help guide**, so the answer is always correct. Any other question goes to the private vLLM model with a role-aware guide, and the answer is labelled *AI answer · may be wrong*. Requires a signed-in session; the browser never sees the model endpoint or key; conversations are **not stored** |
 
 **Responsive layout.** One stylesheet, no framework. Page width, spacing, and text size scale with the screen (CSS `clamp()`), up to a 1440 px page on large monitors. Below 1080 px the navigation shows icons only and side panels move under the main content. Below 760 px it becomes a tab bar with short labels, forms become one column, and tables turn into labelled cards so nothing scrolls sideways. Checked at 1920, 1440, 1024, 820, and 390 px wide.
+
+**Design.** A white top bar (app name, quick actions, help, your name, settings, log out) over a dark green menu bar; each page title sits on a green banner; dashboard tiles carry a colored top band. Our own name, colors, and leaf mark; no third-party logos.
+
+**Help assistant, how it works.** `POST /chat` (in `pantry/chat.py`) requires `get_current_user`, keeps only `user`/`assistant` turns from the browser (a browser-sent `system` turn is dropped), uses the last 12 turns and at most 1,000 characters per message, and adds the server's own system prompt with the how-to guide for the user's role. The model call uses `max_tokens=160`, a repetition penalty, and a cleanup step (drops repeated lines, keeps at most 5 points), because Qwen2.5-0.5B tends to loop. Each model call is logged as `vllm_chat model=... latency_ms=... prompt_tokens=... completion_tokens=...`; guide answers are logged as `chat_guide topic=...`. On a model error the user sees a generic message (502); no address or key is shown. Measured on the deployment's model through the app: a free question took 13–16 s (CPU vLLM); guide answers are instant.
 
 ### Scope
 
@@ -120,6 +125,7 @@ Screenshots of the current design are in [docs/screenshots/ui/](docs/screenshots
 | 11, 16, 17 | Phone (390 px): [dashboard](docs/screenshots/ui/ui-11-mobile-dashboard.png), [accounts as stacked cards](docs/screenshots/ui/ui-16-phone-accounts-stacked.png), [saved sheet](docs/screenshots/ui/ui-17-phone-saved-sheet.png) |
 | 20, 21 | [Edit dialog on a phone (bottom sheet)](docs/screenshots/ui/ui-20-phone-edit-dialog.png), [dialog reopens with the error and keeps what was typed](docs/screenshots/ui/ui-21-dialog-keeps-input-on-error.png) |
 | 22, 23, 24 | Settings: [volunteer on desktop](docs/screenshots/ui/ui-22-settings-volunteer.png), [admin on tablet, with Administration shortcuts](docs/screenshots/ui/ui-23-settings-admin-tablet.png), [phone](docs/screenshots/ui/ui-24-settings-phone.png) |
+| 26, 27 | Help assistant: [desktop, guide answer and AI answer](docs/screenshots/ui/ui-26-help-assistant-desktop.png), [phone with suggested questions](docs/screenshots/ui/ui-27-help-assistant-phone.png) |
 | 18, 19 | [Tablet (820 px) saved sheet](docs/screenshots/ui/ui-18-tablet-saved-sheet.png), [large desktop (1920 px) dashboard](docs/screenshots/ui/ui-19-large-desktop-dashboard.png) |
 | 12 | [No pantry open in the window: no model request is sent](docs/screenshots/ui/ui-12-no-pantry-open-message.png) |
 | 13, 14 | [New volunteer form with name and contact](docs/screenshots/ui/ui-13-new-volunteer-form-filled.png), [admin edits a volunteer's details](docs/screenshots/ui/ui-14-admin-edit-volunteer-details.png) |
@@ -175,6 +181,7 @@ Screenshots of the current design are in [docs/screenshots/ui/](docs/screenshots
 | `pantry/routes_referrals.py` | Referral form, drafts, save/discard, saved-sheet list with search, delete, owner-checked sheets |
 | `pantry/directory.py` | SQL filter over the pantry directory |
 | `pantry/llm.py` | vLLM client, prompt, timing log, draft checks |
+| `pantry/chat.py` | Help assistant: `/chat` route, built-in help guide, role-aware system prompt, reply cleanup |
 | `pantry/models.py` | Tables: `users`, `sessions`, `pantries`, `sheets` |
 | `pantry/cli.py` | `init-db`, `seed-directory`, `create-admin` |
 | `pantry/seed_directory.json` | Sample directory (seed data, not a live directory) |
@@ -194,7 +201,7 @@ python -m pantry.cli init-db
 python -m pantry.cli seed-directory
 python -m pantry.cli create-admin
 uvicorn pantry.main:app --reload     # open http://127.0.0.1:8000
-python -m pytest -q                  # 51 tests, uses a fake model
+python -m pytest -q                  # 65 tests, uses a fake model
 ```
 
 Generating a sheet locally needs a reachable vLLM server in `VLLM_BASE_URL`. Everything else works without one.
@@ -292,7 +299,7 @@ aws rds delete-db-instance --db-instance-identifier <DB_INSTANCE_ID> --skip-fina
 
 ## Deployment checks
 
-All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). Screenshots are in [docs/screenshots/](docs/screenshots/). Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 51 tests) covers the same steps on SQLite and PostgreSQL.
+All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). Screenshots are in [docs/screenshots/](docs/screenshots/). Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 65 tests) covers the same steps on SQLite and PostgreSQL.
 
 | # | Check | Expected | Result on AWS |
 |---|---|---|---|

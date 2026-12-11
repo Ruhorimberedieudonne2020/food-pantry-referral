@@ -11,29 +11,38 @@
 <body class="{% block body_class %}{% endblock %}">
 {% if user %}
   <header class="appbar">
-    <div class="appbar-inner">
-      <a class="brand" href="/dashboard">
-        <span class="brand-mark">{{ icon('leaf') }}</span>
-        <span class="brand-text"><strong>Pantry Referral Guide</strong><small>Campus food-security desk</small></span>
-      </a>
-      <nav class="mainnav" aria-label="Main">
+    <div class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="/dashboard">
+          <span class="brand-mark">{{ icon('leaf') }}</span>
+          <span class="brand-text"><strong>Pantry Referral Guide</strong><small>Campus food-security desk</small></span>
+        </a>
+        <div class="topbar-actions">
+          <a href="/referrals" class="icon-btn hide-phone" title="New referral" aria-label="New referral">{{ icon('plus') }}</a>
+          <a href="/sheets" class="icon-btn hide-phone" title="Saved sheets" aria-label="Saved sheets">{{ icon('file') }}</a>
+          <button type="button" class="icon-btn" data-chat-open title="Help assistant" aria-label="Open help assistant">{{ icon('chat') }}</button>
+          <span class="topbar-sep hide-phone" aria-hidden="true"></span>
+          <a href="/account" class="userchip {{ 'active' if active == 'account' }}" title="Settings">
+            <span class="avatar">{{ user.display_name[:1]|upper }}</span>
+            <span class="userchip-text"><strong>{{ user.display_name }}</strong><small>{{ 'Administrator' if user.is_admin else 'Volunteer' }}</small></span>
+          </a>
+          <a href="/account" class="icon-btn icon-btn-brand hide-phone" title="Settings" aria-label="Settings">{{ icon('settings') }}</a>
+          <form method="post" action="/logout" class="inline">
+            <button type="submit" class="icon-btn" title="Log out" aria-label="Log out">{{ icon('logout') }}</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    <nav class="navbar" aria-label="Main">
+      <div class="navbar-inner">
         <a href="/dashboard" class="{{ 'active' if active == 'dashboard' }}">{{ icon('home') }}<span>Dashboard</span></a>
         <a href="/referrals" class="{{ 'active' if active == 'new' }}">{{ icon('plus') }}<span>New<span class="hide-phone"> referral</span></span></a>
         <a href="/sheets" class="{{ 'active' if active == 'sheets' }}">{{ icon('file') }}<span><span class="hide-phone">Saved s</span><span class="show-phone">S</span>heets</span></a>
         <a href="/directory" class="{{ 'active' if active == 'directory' }}">{{ icon('book') }}<span>Directory</span></a>
         {% if user.is_admin %}<a href="/admin/users" class="{{ 'active' if active == 'accounts' }}">{{ icon('users') }}<span>Accounts</span></a>{% endif %}
         <a href="/account" class="{{ 'active' if active == 'account' }}">{{ icon('settings') }}<span>Settings</span></a>
-      </nav>
-      <div class="usermenu">
-        <a href="/account" class="userchip {{ 'active' if active == 'account' }}" title="Settings">
-          <span class="avatar">{{ user.display_name[:1]|upper }}</span>
-          <span class="userchip-text"><strong>{{ user.display_name }}</strong><small>{{ 'Administrator' if user.is_admin else 'Volunteer' }}</small></span>
-        </a>
-        <form method="post" action="/logout" class="inline">
-          <button type="submit" class="btn btn-ghost btn-sm" title="Log out">{{ icon('logout') }}<span>Log out</span></button>
-        </form>
       </div>
-    </div>
+    </nav>
   </header>
 {% endif %}
 
@@ -51,6 +60,41 @@
     <span>{{ icon('shield', 'icon icon-sm') }} Private prototype · the model runs on a private server inside AWS, reachable only through this app.</span>
     <span>Directory entries are sample data.</span>
   </footer>
+
+  <button type="button" class="chat-fab" data-chat-open aria-label="Open help assistant">
+    {{ icon('chat') }}<span>Need<br>help?</span>
+  </button>
+  <section class="chat-panel" id="chat-panel" role="dialog" aria-modal="false" aria-labelledby="chat-title" hidden>
+    <div class="chat-head">
+      <span class="chat-avatar">{{ icon('chat') }}</span>
+      <div class="chat-title">
+        <strong id="chat-title">Help assistant</strong>
+        <small>Private model on AWS · nothing is saved</small>
+      </div>
+      <button type="button" class="icon-btn icon-btn-light" data-chat-reset title="New chat" aria-label="Start a new chat">{{ icon('edit') }}</button>
+      <button type="button" class="icon-btn icon-btn-light" data-chat-close title="Close" aria-label="Close help assistant">{{ icon('x') }}</button>
+    </div>
+    <div class="chat-log" id="chat-log" aria-live="polite"></div>
+    <div class="chat-suggest" id="chat-suggest">
+      <button type="button">How do I write a referral?</button>
+      <button type="button">How do I save and print a sheet?</button>
+      <button type="button">How do I change my password?</button>
+      {% if user.is_admin %}
+      <button type="button">How do I add a volunteer?</button>
+      <button type="button">How do I reset a volunteer's password?</button>
+      <button type="button">How do I remove a volunteer?</button>
+      {% else %}
+      <button type="button">I forgot my password. What do I do?</button>
+      <button type="button">What if no pantry is open?</button>
+      {% endif %}
+    </div>
+    <p class="chat-note">{{ icon('info', 'icon icon-sm') }}<span>AI answers can be wrong. Check pantry hours, addresses, and phones in the <a href="/directory">Directory</a>.</span></p>
+    <form class="chat-form" id="chat-form">
+      <label for="chat-input" class="sr-only">Message</label>
+      <textarea id="chat-input" rows="1" maxlength="1000" placeholder="Ask anything…" required></textarea>
+      <button type="submit" class="chat-send" aria-label="Send">{{ icon('arrow-right') }}</button>
+    </form>
+  </section>
 {% endif %}
 
   <script>
@@ -102,6 +146,53 @@
         show(true);
       });
     });
+    // Help assistant. The conversation lives only in this page's memory and
+    // is sent to /chat with each message; the server stores nothing.
+    (function () {
+      var panel = document.getElementById('chat-panel');
+      if (!panel) return;
+      var log = document.getElementById('chat-log'), form = document.getElementById('chat-form');
+      var input = document.getElementById('chat-input'), send = form.querySelector('.chat-send');
+      var history = [];
+      var suggest = document.getElementById('chat-suggest');
+      var GREETING = 'Hi{{ (' ' + user.display_name.split()[0]) if user else '' }}! I can walk you through anything in the app. Pick a question below or type your own.';
+      suggest.querySelectorAll('button').forEach(function (b) {
+        b.addEventListener('click', function () { input.value = b.textContent; form.requestSubmit(); });
+      });
+      function bubble(role, text, meta) {
+        var b = document.createElement('div'); b.className = 'chat-msg chat-' + role;
+        var t = document.createElement('div'); t.className = 'chat-bubble'; t.textContent = text; b.appendChild(t);
+        if (meta) { var m = document.createElement('small'); m.className = 'chat-meta'; m.textContent = meta; b.appendChild(m); }
+        log.appendChild(b); log.scrollTop = log.scrollHeight; return b;
+      }
+      function reset() { history = []; log.innerHTML = ''; bubble('assistant', GREETING); suggest.hidden = false; }
+      function open() { panel.hidden = false; document.body.classList.add('chat-open'); if (!log.children.length) reset(); input.focus(); }
+      function close() { panel.hidden = true; document.body.classList.remove('chat-open'); }
+      document.querySelectorAll('[data-chat-open]').forEach(function (b) { b.addEventListener('click', function () { panel.hidden ? open() : close(); }); });
+      panel.querySelector('[data-chat-close]').addEventListener('click', close);
+      panel.querySelector('[data-chat-reset]').addEventListener('click', function () { reset(); input.focus(); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) close(); });
+      input.addEventListener('input', function () { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 120) + 'px'; });
+      input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var text = input.value.trim(); if (!text || send.disabled) return;
+        history.push({ role: 'user', content: text }); bubble('user', text); suggest.hidden = true;
+        input.value = ''; input.style.height = 'auto'; send.disabled = true;
+        var typing = bubble('assistant', '…'); typing.classList.add('chat-typing');
+        fetch('/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: history.slice(-12) }) })
+          .then(function (r) {
+            if (r.status === 401) throw new Error('Your session has ended. Please sign in again.');
+            return r.json().then(function (data) { if (!r.ok) throw new Error(data.error || 'Something went wrong.'); return data; });
+          })
+          .then(function (data) {
+            typing.remove(); history.push({ role: 'assistant', content: data.reply });
+            bubble('assistant', data.reply, data.source === 'guide' ? 'From the help guide' : 'AI answer · ' + (data.latency_ms / 1000).toFixed(1) + ' s · may be wrong');
+          })
+          .catch(function (err) { typing.remove(); history.pop(); bubble('error', err.message); })
+          .finally(function () { send.disabled = false; input.focus(); });
+      });
+    })();
     // Destructive actions ask first.
     document.querySelectorAll('form[data-confirm]').forEach(function (form) {
       form.addEventListener('submit', function (e) { if (!confirm(form.dataset.confirm)) e.preventDefault(); });

@@ -16,6 +16,7 @@ from .auth import Forbidden, NotAuthenticated
 from .routes_admin import router as admin_router
 from .routes_auth import router as auth_router
 from .routes_pages import router as pages_router
+from .chat import router as chat_router
 from .routes_referrals import router as referrals_router
 from .web import render
 
@@ -72,3 +73,4 @@ app.include_router(auth_router)
 app.include_router(pages_router)
 app.include_router(admin_router)
 app.include_router(referrals_router)
+app.include_router(chat_router)
