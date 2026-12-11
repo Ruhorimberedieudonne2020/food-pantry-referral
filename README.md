@@ -5,7 +5,7 @@ Student: Dieudonne Ruhorimbere
 
 A volunteer turns a neighborhood and a pickup time into a checked referral sheet, written by an open-weight model served privately with vLLM on AWS.
 
-> **Status:** proposal stage. The code, deployment checks, and measurement sections below are filled in as the prototype is built. Commands show the planned interface and are updated to match the code as it lands.
+> **Status:** the application, tests, and deployment files are built and pass locally. AWS deployment checks and the measurement are still to be recorded.
 
 ---
 
@@ -50,7 +50,7 @@ A volunteer turns a neighborhood and a pickup time into a checked referral sheet
 
 | Resource | What it provides | Reachable by |
 |---|---|---|
-| **EC2 `t3.micro`: web app** (Flask, Gunicorn, Nginx) | Sign-in, the referral form, saved sheets, and the admin page for accounts | The volunteer's browser. **The only public endpoint.** |
+| **EC2 `t3.micro`: web app** (FastAPI, Uvicorn, Nginx) | Sign-in, the referral form, saved sheets, and the admin page for accounts | The volunteer's browser. **The only public endpoint.** |
 | **Amazon RDS PostgreSQL `db.t4g.micro`** | One shared pantry directory, accounts with hashed passwords and roles, sessions, and saved sheets tied to their owners | The app only (*Publicly accessible: No*) |
 | **EC2 `m7i-flex.large`: vLLM** (CPU, Qwen2.5-0.5B-Instruct) | A private open-weight model behind an OpenAI-compatible endpoint, which writes the sheet | The app only, over the VPC's private network |
 
@@ -68,7 +68,7 @@ All three use AWS free-tier resources. The model server needs 8 GiB of memory, b
 
 ### Request flow for sign-in
 
-- There is no public registration page and no email address. The first administrator is created by a one-time command on the application host (see [Set up the initial admin](#5-set-up-the-initial-admin-one-time)). It prompts for a username and password, and if an admin already exists it reports that and exits.
+- There is no public registration page and no email address. The first administrator is created by a one-time command on the application host (`python -m pantry.cli create-admin`, see [Set up the initial admin](#5-set-up-the-initial-admin-one-time)). It prompts for a username and password, and if an admin already exists it reports that and exits.
 - Only a signed-in admin can create or delete regular accounts. The server checks the admin role on every such request. A regular user's attempt gets **HTTP 403**, and no row is written.
 - Account creation trims the username, rejects empty fields, requires the password to be typed twice and match, and enforces a unique username without revealing the existing record. Passwords are hashed with Argon2. Raw passwords are never stored or logged.
 - Sign-in checks the password against the stored hash. Failure does not reveal whether the username or the password was wrong. Success creates a session row in the database and a cookie holding only a random session id.
@@ -93,20 +93,20 @@ The directory is seed data. The prototype does not scrape pantry websites, send 
 
 ```
                          Internet
-                            │  HTTPS / HTTP (80, 443)   ← the ONLY endpoint a user can reach
+                            │  HTTP (80)   ← the ONLY endpoint a user can reach
                             ▼
  ┌──────────────────────────── AWS VPC ───────────────────────────────────┐
  │                                                                        │
  │   EC2 t3.micro  ─ "app host"                                           │
  │   ┌─────────────────────────────────────────────┐                      │
- │   │ Nginx → Gunicorn → Flask app (pantry)       │                      │
- │   │  • /login, /logout                          │                      │
- │   │  • /referrals (form, drafts, saved sheets)  │                      │
- │   │  • /admin/users (admin role only)           │                      │
- │   │  • CLI: flask --app pantry create-admin     │                      │
+ │   │ Nginx :80 → Uvicorn 127.0.0.1:8000 → FastAPI│                      │
+ │   │  • GET/POST /login, POST /logout            │                      │
+ │   │  • GET/POST /referrals, /sheets/{id}[/save|/discard] │             │
+ │   │  • GET/POST /admin/users[/{id}/delete] (admin only)  │             │
+ │   │  • CLI: python -m pantry.cli create-admin   │                      │
  │   └──────────────┬──────────────────┬───────────┘                      │
  │                  │ SQL (5432)       │ HTTP POST /v1/chat/completions   │
- │                  │ private IP       │ (8000), private IP               │
+ │                  │ private IP       │ (8000), private IP, API key      │
  │                  ▼                  ▼                                  │
  │   RDS PostgreSQL db.t4g.micro     EC2 m7i-flex.large ─ "model host"    │
  │   Publicly accessible: No         vLLM (CPU) serving                   │
@@ -116,86 +116,122 @@ The directory is seed data. The prototype does not scrape pantry websites, send 
  └────────────────────────────────────────────────────────────────────────┘
 ```
 
-**One referral request, end to end:** browser → Nginx (app host) → Flask checks the session in **RDS** → SQL filter over `pantries` in **RDS** → kept rows sent to **vLLM** at `http://<VLLM_PRIVATE_IP>:8000/v1/chat/completions` → draft stored in `sheets` in **RDS** with `owner_id` → page shows draft + kept rows → **Save** sets `status = 'saved'`.
+**One referral request, end to end:**
+
+1. The browser sends `POST /referrals` with the session cookie to Nginx on the app host.
+2. FastAPI hashes the cookie token and looks up the session and user in **RDS** (`get_current_user`). Without a valid session it returns 401.
+3. A SQL filter over `pantries` in **RDS** keeps the matching rows.
+4. The kept rows go to **vLLM** at `http://<VLLM_PRIVATE_IP>:8000/v1/chat/completions`. The request is timed and logged.
+5. The draft is stored in `sheets` in **RDS** with `owner_id`. The page shows the draft, the kept rows, and the automatic checks.
+6. **Save** sets `status = 'saved'`. **Discard** deletes the draft.
+
+## Code layout
+
+| Path | What it does |
+|---|---|
+| `pantry/main.py` | FastAPI app, error handling for 401/403, router wiring |
+| `pantry/auth.py` | Server-side sessions (`get_current_user`, `require_admin`) |
+| `pantry/routes_auth.py` | `/login`, `/logout` |
+| `pantry/routes_admin.py` | Admin-only account creation and deletion |
+| `pantry/routes_referrals.py` | Referral form, drafts, save/discard, owner-checked sheets |
+| `pantry/directory.py` | SQL filter over the pantry directory |
+| `pantry/llm.py` | vLLM client, prompt, timing log, draft checks |
+| `pantry/models.py` | Tables: `users`, `sessions`, `pantries`, `sheets` |
+| `pantry/cli.py` | `init-db`, `seed-directory`, `create-admin` |
+| `pantry/seed_directory.json` | Sample directory (seed data, not a live directory) |
+| `tests/test_verification.py` | Tests that mirror the assignment's verification steps |
+| `deploy/` | systemd unit, Nginx config, app-host setup script, vLLM launch script |
+| `scripts/load_test.py` | Concurrent-request test for the throughput question |
+
+## Run locally (no AWS needed)
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env                 # SQLite by default
+python -m pantry.cli init-db
+python -m pantry.cli seed-directory
+python -m pantry.cli create-admin
+uvicorn pantry.main:app --reload     # open http://127.0.0.1:8000
+python -m pytest -q                  # 14 tests, uses a fake model
+```
+
+Generating a sheet locally needs a reachable vLLM server in `VLLM_BASE_URL`. Everything else works without one.
 
 ---
 
 ## Deployment
 
-> The steps below are the planned procedure. Exact commands are confirmed and updated as each component is deployed.
-
 ### Required settings (`.env` on the app host, never committed)
 
 ```bash
 DATABASE_URL=postgresql+psycopg://<DB_USER>:<DB_PASSWORD>@<RDS_ENDPOINT>:5432/<DB_NAME>
-SECRET_KEY=<RANDOM_64_CHAR_STRING>
 VLLM_BASE_URL=http://<VLLM_PRIVATE_IP>:8000/v1
-VLLM_MODEL=Qwen/Qwen2.5-0.5B-Instruct
 VLLM_API_KEY=<VLLM_API_KEY>
+VLLM_MODEL=Qwen/Qwen2.5-0.5B-Instruct
+SESSION_HOURS=8
+COOKIE_SECURE=false        # true only if you add HTTPS
 ```
 
-A `.env.example` with these placeholders is committed. `.env` is listed in `.gitignore`.
+`.env.example` has these placeholders. `.env` is in `.gitignore`.
 
 ### 1. Network and security groups
 
-1. Use the default VPC (or create one).
+1. Use the default VPC.
 2. Create three security groups:
-   - `sg-app`: inbound 80/443 from `0.0.0.0/0`, and 22 from `<YOUR_IP>/32`.
+   - `sg-app`: inbound 80 from `0.0.0.0/0`, and 22 from `<YOUR_IP>/32`.
    - `sg-db`: inbound 5432 from `sg-app` only.
    - `sg-vllm`: inbound 8000 and 22 from `sg-app` only. No internet-facing inbound rule.
 
 ### 2. Database (RDS)
 
-1. Create an RDS PostgreSQL instance on the free-tier template, `db.t4g.micro`, **Publicly accessible: No**, security group `sg-db`.
-2. Note the endpoint, then set `DATABASE_URL`.
+1. Create an RDS PostgreSQL instance from the free-tier template: `db.t4g.micro`, **Publicly accessible: No**, security group `sg-db`, initial database name `<DB_NAME>`.
+2. Copy the endpoint into `DATABASE_URL`.
 
 ### 3. Model server (vLLM)
 
-1. Launch an EC2 `m7i-flex.large` (check that it's free-tier eligible in your console) with Ubuntu 24.04, security group `sg-vllm`, and a 30 GiB disk.
+1. Launch an EC2 `m7i-flex.large` with Ubuntu 24.04, security group `sg-vllm`, and a 30 GiB disk. First check that this type is free-tier eligible in your console.
 2. SSH in through the app host: `ssh -J ubuntu@<APP_PUBLIC_IP> ubuntu@<VLLM_PRIVATE_IP>`.
-3. Install Docker and start vLLM's CPU image:
+3. Install Docker, copy `deploy/vllm/run_vllm.sh` to the host, and run:
 
    ```bash
-   docker run -d --name vllm --restart unless-stopped -p 8000:8000 \
-     -e VLLM_CPU_KVCACHE_SPACE=2 \
-     <VLLM_CPU_IMAGE> \
-     --model Qwen/Qwen2.5-0.5B-Instruct --max-model-len 2048 \
-     --api-key <VLLM_API_KEY>
+   export VLLM_API_KEY=<VLLM_API_KEY>
+   export VLLM_CPU_IMAGE=<VLLM_CPU_IMAGE>
+   ./run_vllm.sh
+   docker logs -f vllm          # wait for "Application startup complete"
    ```
 
-4. From the app host, confirm it is reachable privately: `curl -H "Authorization: Bearer <VLLM_API_KEY>" http://<VLLM_PRIVATE_IP>:8000/v1/models`.
-5. From your laptop, confirm it is **not** reachable: `curl --max-time 5 http://<VLLM_PUBLIC_IP>:8000/v1/models` should time out.
+4. From the app host, confirm private access works: `curl -H "Authorization: Bearer <VLLM_API_KEY>" http://<VLLM_PRIVATE_IP>:8000/v1/models`.
+5. From your laptop, confirm there is no public access: `curl --max-time 5 http://<VLLM_PUBLIC_IP>:8000/v1/models` must time out.
 
 ### 4. Application
 
 1. Launch an EC2 `t3.micro` with Ubuntu 24.04 and security group `sg-app`.
-2. Run:
+2. On the host:
 
    ```bash
-   git clone <REPO_URL> && cd <REPO_DIR>
-   python3 -m venv .venv && source .venv/bin/activate
-   pip install -r requirements.txt
-   cp .env.example .env    # then fill in the placeholders
-   flask --app pantry init-db      # create tables
-   flask --app pantry seed-directory   # load the sample pantry rows
+   git clone https://github.com/Ruhorimberedieudonne2020/food-pantry-referral.git
+   cd food-pantry-referral
+   bash deploy/app/setup_app_host.sh   # first run creates .env and stops
+   nano .env                           # fill in DATABASE_URL, VLLM_BASE_URL, VLLM_API_KEY
+   bash deploy/app/setup_app_host.sh   # installs, creates tables, seeds, starts systemd + Nginx
    ```
-
-3. Run the app under Gunicorn as a systemd service behind Nginx (unit file and Nginx config in `deploy/`).
 
 ### 5. Set up the initial admin (one-time)
 
-On the app host, from the repository directory with the virtualenv active:
+On the app host, from the repository directory:
 
 ```bash
-flask --app pantry create-admin
+.venv/bin/python -m pantry.cli create-admin
 ```
 
-The command prompts for a username and a password (typed twice). If an admin already exists, it prints `An admin account already exists.` and exits without changes.
+The command prompts for a username and a password, typed twice. It saves the account with the `admin` role and an Argon2 hash. If an admin already exists, it prints `An admin account already exists. Nothing was changed.` and exits with code 1.
 
 ### 6. Run the workflow
 
-1. Open `http://<APP_PUBLIC_IP>/` and sign in as the admin. Create a regular user under **Admin → Users**.
-2. In a separate browser session, sign in as that user. Enter a neighborhood and a pickup window, review the draft against the kept rows, and press **Save**.
+1. Open `http://<APP_PUBLIC_IP>/` and sign in as the admin. Create a volunteer account under **Accounts**.
+2. In a separate browser session (a private window), sign in as the volunteer. Choose Hope Street, Tuesday, 17:00–23:59 and press **Write referral sheet**. Check the draft against the rows and checks shown, then press **Save sheet**.
+3. App logs, including the vLLM timing line: `sudo journalctl -u pantry -f`.
 
 ### 7. Shut down resources that incur charges
 
@@ -214,39 +250,47 @@ aws rds delete-db-instance --db-instance-identifier <DB_INSTANCE_ID> --skip-fina
 
 ## Deployment checks
 
-*To be filled in from the deployed system.*
+**Local test suite (passing):** `python -m pytest -q` runs 14 tests, one or more for each verification step below, against the real app with SQLite and a fake model.
+
+**On AWS:** *to be filled in from the deployed system.*
 
 | # | Check | Expected | Result |
 |---|---|---|---|
 | 1 | Admin signs in and creates regular user `volunteer1` | Account created | TBD |
 | 2 | `volunteer1` signs in (separate browser), generates and saves a sheet | Sheet listed | TBD |
-| 3 | `volunteer1` logs out, then submits a referral | Redirected to sign-in, no model call | TBD |
+| 3 | `volunteer1` logs out, then submits a referral | 401 / redirected to sign-in, no model call | TBD |
 | 4 | Restart the app (`sudo systemctl restart pantry`), then `volunteer1` signs in | Saved sheet still listed and opens | TBD |
 | 5 | Signed in as `volunteer1`, `POST /admin/users` | HTTP 403, no row in `users` | TBD |
 | 6 | `volunteer1` requests another user's sheet id | HTTP 404 | TBD |
 | 7 | Admin deletes `volunteer1`; the old `volunteer1` session reloads the sheet | Redirected to sign-in | TBD |
-| 8 | Fresh login with the deleted credentials | Login fails | TBD |
+| 8 | Fresh login with the deleted credentials | Login fails (401) | TBD |
 | 9 | `curl` to vLLM port 8000 and RDS port 5432 from the internet | Connection times out | TBD |
 
 ## Operational measurement
 
-*To be filled in.* One traced request from the app to vLLM:
+*To be filled in.* One traced request from the app to vLLM. The app logs a line like this for every model call (`sudo journalctl -u pantry`):
+
+```
+INFO pantry.llm vllm_request model=Qwen/Qwen2.5-0.5B-Instruct rows=2 latency_ms=<N> prompt_tokens=<N> completion_tokens=<N>
+```
 
 | Field | Value |
 |---|---|
 | Model | `Qwen/Qwen2.5-0.5B-Instruct` |
 | Instance | `m7i-flex.large`, CPU only |
+| Request | Hope Street, Tuesday 17:00–23:59 (2 kept rows) |
 | Prompt / completion tokens | TBD |
-| Elapsed time, from app sending the request to receiving the full response | TBD |
-| How it was measured | `time.perf_counter()` around the OpenAI client call in the app, logged per request |
+| Elapsed time, from the app sending the request to receiving the full response | TBD |
+| How it was measured | `time.perf_counter()` around the non-streaming `chat.completions.create` call in `pantry/llm.py` |
 
 ## Design decision: what limits throughput at 20× load
 
-*To be completed with the measurement above.* Expected answer: the CPU-only vLLM server. The web and database steps are short queries, while each sheet needs a full generation pass on two vCPUs. The evidence is the elapsed time per request, compared with the time for 20 concurrent requests.
+*To be completed with measurements from `scripts/load_test.py` at `--concurrency 1` and `--concurrency 20`.* The expected answer is the CPU-only vLLM server. The web and database steps are short queries, while each sheet needs a full generation pass on two vCPUs. The evidence will be the median latency and requests per minute at 1 versus 20 concurrent requests.
 
 ---
 
 ## AI use disclosure
 
 - **Claude (Anthropic) via Claude Code** checked the proposal against the assignment requirements. It found a contradiction in the save step, unclear free-tier sizing, an unnamed database, and a thin model role. It then revised the proposal PDF and drafted this README, including the architecture sketch and deployment outline.
-- *(Add further AI use here as the code is written, for example code generation, debugging, and test writing.)*
+- **Claude Code also wrote the first version of the application code**, working from the assignment and the course lecture on authenticated LLM services. That includes the FastAPI app, server-side sessions, admin-only account management, the directory filter, the vLLM client and draft checks, the test suite, and the deployment files. It ran the tests locally and committed each stage separately. I reviewed the code and am responsible for deploying and testing it on AWS.
+- *(Add any later AI use here, for example debugging the AWS deployment.)*
