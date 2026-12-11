@@ -124,3 +124,16 @@ def test_init_db_adds_new_columns_to_an_existing_users_table():
 
     dbmod.init_db(engine)  # running it again changes nothing
     assert dbmod._add_missing_columns(engine) == []
+
+
+def test_validation_error_reopens_the_right_dialog(admin, volunteer):
+    uid = _user(VOLUNTEER[0]).id
+    r = admin.post(f"/admin/users/{uid}/profile", data={"full_name": "Sam", "contact": "call me"})
+    assert r.status_code == 400
+    assert f'id="edit-{uid}" aria-labelledby="edit-{uid}-title" data-open-on-load' in r.text
+    assert f'id="reset-{uid}" aria-labelledby="reset-{uid}-title" >' in r.text  # the other dialog stays closed
+    assert r.text.count("phone number or an email") == 1                   # shown once, inside the dialog
+
+    r = admin.post(f"/admin/users/{uid}/password", data={"password": "short", "confirm": "short"})
+    assert r.status_code == 400
+    assert f'id="reset-{uid}" aria-labelledby="reset-{uid}-title" data-open-on-load' in r.text

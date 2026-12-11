@@ -9,7 +9,7 @@
   </div>
 </div>
 
-{% if error %}<div class="alert alert-error" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>{% endif %}
+{% if error and not edit_open and not reset_open %}<div class="alert alert-error" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>{% endif %}
 
 <section class="card card-spaced">
   <div class="card-head"><h2>{{ icon('plus', 'icon icon-sm') }} New volunteer</h2><span class="muted small">Share the password in person; they can change it under Account.</span></div>
@@ -47,7 +47,7 @@
 
 <section class="card">
   <div class="card-head"><h2>Team</h2><span class="muted small">{{ users|length }} account{{ '' if users|length == 1 else 's' }}</span></div>
-  <div class="table-wrap table-wrap-popover">
+  <div class="table-wrap">
     <table class="table">
       <thead><tr><th>User</th><th>Contact</th><th>Role</th><th>Saved sheets</th><th>Last sign-in</th><th class="right">Actions</th></tr></thead>
       <tbody>
@@ -65,24 +65,8 @@
           <td class="nowrap muted">{{ last_sign_in[u.id].strftime('%b %-d, %H:%M') if last_sign_in.get(u.id) else 'Never' }}</td>
           <td class="right nowrap">
             {% if u.role == 'user' %}
-            <details class="popover" {% if edit_open == u.id %}open{% endif %}>
-              <summary class="btn btn-secondary btn-sm" title="Edit details for {{ u.username }}">{{ icon('edit', 'icon icon-sm') }}<span class="label">Edit</span></summary>
-              <form method="post" action="/admin/users/{{ u.id }}/profile" class="popover-body form">
-                <p class="small muted">Details for <strong>@{{ u.username }}</strong>. The username cannot change.</p>
-                <div class="field"><label for="fn-{{ u.id }}">Full name</label><input id="fn-{{ u.id }}" name="full_name" type="text" maxlength="120" required value="{{ u.full_name or '' }}"></div>
-                <div class="field"><label for="ct-{{ u.id }}">Contact phone or email <span class="muted">(optional)</span></label><input id="ct-{{ u.id }}" name="contact" type="text" maxlength="120" value="{{ u.contact or '' }}"></div>
-                <button type="submit" class="btn btn-primary btn-sm"><span class="label">Save details</span></button>
-              </form>
-            </details>
-            <details class="popover" {% if reset_open == u.id %}open{% endif %}>
-              <summary class="btn btn-secondary btn-sm" title="Reset password for {{ u.username }}">{{ icon('key', 'icon icon-sm') }}<span class="label">Reset password</span></summary>
-              <form method="post" action="/admin/users/{{ u.id }}/password" class="popover-body form">
-                <p class="small muted">Set a new password for <strong>{{ u.username }}</strong>. They will be signed out everywhere.</p>
-                <div class="field"><label for="pw-{{ u.id }}">New password</label><input id="pw-{{ u.id }}" name="password" type="password" minlength="{{ min_password }}" autocomplete="new-password" required></div>
-                <div class="field"><label for="cf-{{ u.id }}">Repeat password</label><input id="cf-{{ u.id }}" name="confirm" type="password" minlength="{{ min_password }}" autocomplete="new-password" required></div>
-                <button type="submit" class="btn btn-primary btn-sm"><span class="label">Set password</span></button>
-              </form>
-            </details>
+            <button type="button" class="btn btn-secondary btn-sm" data-dialog-open="edit-{{ u.id }}" title="Edit details for {{ u.username }}">{{ icon('edit', 'icon icon-sm') }}<span class="label">Edit</span></button>
+            <button type="button" class="btn btn-secondary btn-sm" data-dialog-open="reset-{{ u.id }}" title="Reset password for {{ u.username }}">{{ icon('key', 'icon icon-sm') }}<span class="label">Reset password</span></button>
             <form method="post" action="/admin/users/{{ u.id }}/delete" class="inline" data-confirm="Delete {{ u.display_name }} (@{{ u.username }})? Their saved sheets are deleted and they are signed out immediately.">
               <button type="submit" class="btn btn-icon btn-icon-danger" title="Delete {{ u.username }}" aria-label="Delete {{ u.username }}">{{ icon('trash') }}</button>
             </form>
@@ -100,4 +84,72 @@
     </table>
   </div>
 </section>
+{# One dialog per volunteer and action. Rendered outside the table so they
+   are never clipped; opened with showModal() by the script in base.html. #}
+{% for u in users if u.role == 'user' %}
+<dialog class="modal" id="edit-{{ u.id }}" aria-labelledby="edit-{{ u.id }}-title" {% if edit_open == u.id %}data-open-on-load{% endif %}>
+  <form method="post" action="/admin/users/{{ u.id }}/profile" class="form">
+    <div class="modal-head">
+      <span class="modal-icon">{{ icon('edit') }}</span>
+      <div>
+        <h2 id="edit-{{ u.id }}-title">Edit details</h2>
+        <p class="muted small">{{ u.display_name }} · @{{ u.username }} (the username cannot change)</p>
+      </div>
+      <button type="button" class="btn btn-ghost btn-icon modal-x" data-dialog-close aria-label="Close">{{ icon('x') }}</button>
+    </div>
+    <div class="modal-body">
+      {% if edit_open == u.id and error %}<div class="alert alert-error" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>{% endif %}
+      <div class="field">
+        <label for="fn-{{ u.id }}">Full name</label>
+        <input id="fn-{{ u.id }}" name="full_name" type="text" maxlength="120" required autocomplete="off" value="{{ (edit_values.full_name if edit_open == u.id and edit_values else u.full_name) or '' }}">
+      </div>
+      <div class="field">
+        <label for="ct-{{ u.id }}">Contact phone or email <span class="muted">(optional)</span></label>
+        <input id="ct-{{ u.id }}" name="contact" type="text" maxlength="120" autocomplete="off" value="{{ (edit_values.contact if edit_open == u.id and edit_values else u.contact) or '' }}">
+        <p class="hint">Only administrators and this volunteer can see it.</p>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-secondary" data-dialog-close>Cancel</button>
+      <button type="submit" class="btn btn-primary">{{ icon('check') }}<span class="label">Save details</span></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="modal" id="reset-{{ u.id }}" aria-labelledby="reset-{{ u.id }}-title" {% if reset_open == u.id %}data-open-on-load{% endif %}>
+  <form method="post" action="/admin/users/{{ u.id }}/password" class="form" data-password-form>
+    <div class="modal-head">
+      <span class="modal-icon">{{ icon('key') }}</span>
+      <div>
+        <h2 id="reset-{{ u.id }}-title">Reset password</h2>
+        <p class="muted small">{{ u.display_name }} · @{{ u.username }}</p>
+      </div>
+      <button type="button" class="btn btn-ghost btn-icon modal-x" data-dialog-close aria-label="Close">{{ icon('x') }}</button>
+    </div>
+    <div class="modal-body">
+      {% if reset_open == u.id and error %}<div class="alert alert-error" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>{% endif %}
+      <div class="alert alert-warning">{{ icon('alert') }}<span>{{ u.display_name }} will be signed out on every device. Tell them the new password in person; they can change it under Account.</span></div>
+      <div class="field">
+        <div class="label-row">
+          <label for="pw-{{ u.id }}">New password</label>
+          <span class="label-actions">
+            <button type="button" class="link-btn" data-generate-password>Generate</button>
+            <button type="button" class="link-btn" data-toggle-password aria-pressed="false">Show</button>
+          </span>
+        </div>
+        <input id="pw-{{ u.id }}" name="password" type="password" minlength="{{ min_password }}" autocomplete="new-password" required>
+        <p class="hint">At least {{ min_password }} characters.</p>
+      </div>
+      <div class="field">
+        <label for="cf-{{ u.id }}">Repeat password</label>
+        <input id="cf-{{ u.id }}" name="confirm" type="password" minlength="{{ min_password }}" autocomplete="new-password" required>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-secondary" data-dialog-close>Cancel</button>
+      <button type="submit" class="btn btn-primary">{{ icon('key') }}<span class="label">Set new password</span></button>
+    </div>
+  </form>
+</dialog>
+{% endfor %}
 {% endblock %}

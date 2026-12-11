@@ -90,7 +90,7 @@ All three use AWS free-tier resources. The model server needs 8 GiB of memory, b
 |---|---|
 | Everyone | Sign in with a username and password; log out from any page; **change your own password** (current password required, 8+ characters; other signed-in browsers are signed out); **edit your own details** (full name, optional contact) |
 | Volunteers | **Dashboard** with saved-sheet count and recent sheets · **New referral** with progress indicator · draft sheet beside the directory rows with **automatic checks** · **Save / Discard** · **Saved sheets** with search, neighborhood filter, delete · **Print** a clean sheet to hand over · read-only **Directory** |
-| Administrator | **Accounts** page: create volunteers with a **full name** (required), username, and **optional contact phone or email** (checked for format, visible only to the admin and the account owner); **edit** a volunteer's details; **reset a volunteer's password** (signs them out everywhere), delete volunteers (their sheets and sessions go too), see each account's saved sheets and last sign-in. Every admin action is enforced on the server with `require_admin` |
+| Administrator | **Accounts** page: create volunteers with a **full name** (required), username, and **optional contact phone or email** (checked for format, visible only to the admin and the account owner); **edit** a volunteer's details; edit and password reset open in a centered dialog (bottom sheet on phones) with a strong-password **Generate** button and **Show**; **reset a volunteer's password** (signs them out everywhere), delete volunteers (their sheets and sessions go too), see each account's saved sheets and last sign-in. Every admin action is enforced on the server with `require_admin` |
 
 **Responsive layout.** One stylesheet, no framework. Page width, spacing, and text size scale with the screen (CSS `clamp()`), up to a 1440 px page on large monitors. Below 1080 px the navigation shows icons only and side panels move under the main content. Below 760 px it becomes a tab bar with short labels, forms become one column, and tables turn into labelled cards so nothing scrolls sideways. Checked at 1920, 1440, 1024, 820, and 390 px wide.
 
@@ -109,7 +109,7 @@ Screenshots of the current design are in [docs/screenshots/ui/](docs/screenshots
 | # | Screen |
 |---|---|
 | 01 | [Sign-in page](docs/screenshots/ui/ui-01-sign-in.png) |
-| 02, 02b | [Accounts: create a volunteer](docs/screenshots/ui/ui-02-admin-manage-volunteers.png), [reset a volunteer's password](docs/screenshots/ui/ui-02b-admin-reset-password.png) |
+| 02, 02b | [Accounts: create a volunteer](docs/screenshots/ui/ui-02-admin-manage-volunteers.png), [reset a volunteer's password, with Generate and Show](docs/screenshots/ui/ui-02b-admin-reset-password.png) |
 | 03 | [New referral form](docs/screenshots/ui/ui-03-volunteer-new-referral-form.png) |
 | 04, 05 | [Draft sheet with checks](docs/screenshots/ui/ui-04-generated-sheet-with-checks.png), [after Save](docs/screenshots/ui/ui-05-sheet-saved.png) |
 | 06 | [Saved sheets list with search](docs/screenshots/ui/ui-06-my-saved-sheets.png) |
@@ -118,6 +118,7 @@ Screenshots of the current design are in [docs/screenshots/ui/](docs/screenshots
 | 09 | [Volunteer changes their own password](docs/screenshots/ui/ui-09-volunteer-changed-password.png) |
 | 10 | [Volunteer opens the admin page: 403](docs/screenshots/ui/ui-10-volunteer-blocked-from-admin-403.png) |
 | 11, 16, 17 | Phone (390 px): [dashboard](docs/screenshots/ui/ui-11-mobile-dashboard.png), [accounts as stacked cards](docs/screenshots/ui/ui-16-phone-accounts-stacked.png), [saved sheet](docs/screenshots/ui/ui-17-phone-saved-sheet.png) |
+| 20, 21 | [Edit dialog on a phone (bottom sheet)](docs/screenshots/ui/ui-20-phone-edit-dialog.png), [dialog reopens with the error and keeps what was typed](docs/screenshots/ui/ui-21-dialog-keeps-input-on-error.png) |
 | 18, 19 | [Tablet (820 px) saved sheet](docs/screenshots/ui/ui-18-tablet-saved-sheet.png), [large desktop (1920 px) dashboard](docs/screenshots/ui/ui-19-large-desktop-dashboard.png) |
 | 12 | [No pantry open in the window: no model request is sent](docs/screenshots/ui/ui-12-no-pantry-open-message.png) |
 | 13, 14 | [New volunteer form with name and contact](docs/screenshots/ui/ui-13-new-volunteer-form-filled.png), [admin edits a volunteer's details](docs/screenshots/ui/ui-14-admin-edit-volunteer-details.png) |

@@ -69,6 +69,38 @@
         Array.prototype.forEach.call(tr.children, function (td, i) { if (heads[i]) td.setAttribute('data-label', heads[i]); });
       });
     });
+    // Dialogs (Accounts page): open, close on Cancel / X / Esc / backdrop click,
+    // and reopen after a server-side validation error.
+    document.querySelectorAll('[data-dialog-open]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var d = document.getElementById(btn.dataset.dialogOpen);
+        if (d) { d.showModal(); var f = d.querySelector('input'); if (f) f.focus(); }
+      });
+    });
+    document.querySelectorAll('dialog.modal').forEach(function (d) {
+      d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+      d.querySelectorAll('[data-dialog-close]').forEach(function (b) { b.addEventListener('click', function () { d.close(); }); });
+      if (d.hasAttribute('data-open-on-load')) { d.showModal(); var bad = d.querySelector('input'); if (bad) bad.focus(); }
+    });
+    // Password helpers: generate a strong readable password into both fields, show/hide.
+    document.querySelectorAll('form[data-password-form]').forEach(function (form) {
+      var inputs = form.querySelectorAll('input[name=password], input[name=confirm]');
+      var toggle = form.querySelector('[data-toggle-password]');
+      function show(on) {
+        inputs.forEach(function (i) { i.type = on ? 'text' : 'password'; });
+        if (toggle) { toggle.textContent = on ? 'Hide' : 'Show'; toggle.setAttribute('aria-pressed', on); }
+      }
+      if (toggle) toggle.addEventListener('click', function () { show(inputs[0].type === 'password'); });
+      var gen = form.querySelector('[data-generate-password]');
+      if (gen) gen.addEventListener('click', function () {
+        var alphabet = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';  // no look-alikes
+        var bytes = new Uint32Array(12); crypto.getRandomValues(bytes);
+        var pw = Array.prototype.map.call(bytes, function (b) { return alphabet[b % alphabet.length]; }).join('');
+        pw = pw.slice(0, 4) + '-' + pw.slice(4, 8) + '-' + pw.slice(8);
+        inputs.forEach(function (i) { i.value = pw; });
+        show(true);
+      });
+    });
     // Destructive actions ask first.
     document.querySelectorAll('form[data-confirm]').forEach(function (form) {
       form.addEventListener('submit', function (e) { if (!confirm(form.dataset.confirm)) e.preventDefault(); });

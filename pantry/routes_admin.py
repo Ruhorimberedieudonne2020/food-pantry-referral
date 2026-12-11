@@ -117,7 +117,7 @@ def reset_password(
         return error_page
     error = validate_password(password, confirm)
     if error:
-        return _users_page(request, db, admin, error=f"{target.username}: {error}", reset_open=target.id, status_code=400)
+        return _users_page(request, db, admin, error=error, reset_open=target.id, status_code=400)
 
     target.password_hash = hash_password(password)
     revoke_user_sessions(db, target.id)  # signed out everywhere
@@ -139,7 +139,10 @@ def update_profile(
         return error_page
     full_name, contact_clean, error = validate_profile(full_name, contact)
     if error:
-        return _users_page(request, db, admin, error=f"{target.username}: {error}", edit_open=target.id, status_code=400)
+        return _users_page(
+            request, db, admin, error=error, edit_open=target.id, status_code=400,
+            edit_values={"full_name": full_name, "contact": contact},
+        )
     target.full_name = full_name
     target.contact = contact_clean
     db.commit()

@@ -229,11 +229,6 @@ input:focus, select:focus { outline: none; border-color: var(--brand-600); box-s
 .meta-row span { display: inline-flex; align-items: center; gap: 5px; }
 
 /* Popover (reset password) */
-.popover { display: inline-block; position: relative; text-align: left; }
-.popover > summary { list-style: none; }
-.popover > summary::-webkit-details-marker { display: none; }
-.popover-body { position: absolute; right: 0; top: calc(100% + 6px); width: 280px; z-index: 5; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-lg); padding: 16px; white-space: normal; }
-.popover-body .field { margin-bottom: 12px; }
 
 /* Sign-in page */
 body.auth { background: radial-gradient(1200px 600px at 10% -10%, #dff3e9 0%, transparent 60%), var(--bg); }
@@ -328,8 +323,6 @@ body.auth { background: radial-gradient(1200px 600px at 10% -10%, #dff3e9 0%, tr
   .form-inline { grid-template-columns: 1fr; }
   .form-inline .field-action { padding-top: 0; }
 }
-/* Let the reset-password popover spill out of the accounts table on wide screens */
-@media (min-width: 901px) { .table-wrap-popover { overflow: visible; } }
 .show-phone { display: none; }
 @media (max-width: 760px) {
   .mainnav a .hide-phone { display: none; }
@@ -353,6 +346,32 @@ body.auth { background: radial-gradient(1200px 600px at 10% -10%, #dff3e9 0%, tr
   .table td.right > * + * { margin-left: 0; }
   .table td .user-cell { white-space: normal; }
   .table td .btn-sm .label { display: inline; }
-  .popover-body { left: 0; right: auto; width: min(300px, calc(100vw - 48px)); }
 }
 @media (max-width: 760px) { .card-head { flex-wrap: wrap; } }
+
+/* Modal dialogs (native <dialog>, opened with showModal) */
+dialog.modal {
+  border: 0; padding: 0; border-radius: 16px; background: var(--card); color: var(--text);
+  width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto;
+  box-shadow: 0 24px 48px -12px rgba(16, 24, 40, .28);
+}
+dialog.modal::backdrop { background: rgba(15, 23, 42, .45); backdrop-filter: blur(2px); }
+dialog.modal[open] { animation: modal-in .16s ease-out; }
+@keyframes modal-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+.modal-head { display: flex; align-items: flex-start; gap: 14px; padding: 22px 22px 6px; }
+.modal-head h2 { font-size: 1.1rem; }
+.modal-head p { margin: 3px 0 0; }
+.modal-icon { flex: none; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--brand-50); color: var(--brand-700); }
+.modal-x { margin-left: auto; margin-top: -4px; margin-right: -6px; }
+.modal-body { padding: 14px 22px 4px; }
+.modal-body .alert { margin-bottom: 16px; }
+.modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 22px 20px; border-top: 1px solid var(--line); margin-top: 8px; background: #fafbfc; }
+.label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.label-actions { display: flex; gap: 12px; }
+.link-btn { border: 0; background: none; padding: 0; font: inherit; font-size: .82rem; font-weight: 600; color: var(--brand-700); cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+.link-btn:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 4px; }
+@media (max-width: 760px) {
+  dialog.modal { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 16px 16px 0 0; max-height: 92vh; }
+  .modal-foot .btn { flex: 1; justify-content: center; }
+}
