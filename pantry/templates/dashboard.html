@@ -4,7 +4,7 @@
 <div class="page-head">
   <div>
     <p class="eyebrow">Dashboard</p>
-    <h1>Welcome back, {{ user.username }}</h1>
+    <h1>Welcome back, {{ user.display_name.split()[0] }}</h1>
     <p class="muted">Start a referral while the person is with you, or reopen a sheet you saved earlier.</p>
   </div>
   <a href="/referrals" class="btn btn-primary btn-lg">{{ icon('plus') }}<span class="label">New referral</span></a>

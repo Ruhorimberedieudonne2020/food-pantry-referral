@@ -62,7 +62,7 @@ def test_regular_user_cannot_create_or_delete_accounts(volunteer):
 
 
 def test_duplicate_username_is_rejected_without_details(admin, volunteer):
-    r = admin.post("/admin/users", data={"username": VOLUNTEER[0], "password": "long-enough-1", "confirm": "long-enough-1"})
+    r = admin.post("/admin/users", data={"full_name": "Test Volunteer", "username": VOLUNTEER[0], "password": "long-enough-1", "confirm": "long-enough-1"})
     assert r.status_code == 400
     assert "could not be created" in r.text
 
@@ -161,7 +161,7 @@ def test_saved_sheet_survives_restart_and_new_login(volunteer, make_client):
 
 def test_other_user_cannot_open_sheet(volunteer, admin, make_client):
     sheet_id = _generate_and_save(volunteer)
-    admin.post("/admin/users", data={"username": "vol2", "password": "vol2-pass", "confirm": "vol2-pass"})
+    admin.post("/admin/users", data={"full_name": "Test Volunteer", "username": "vol2", "password": "vol2-pass", "confirm": "vol2-pass"})
     other = make_client()
     login(other, "vol2", "vol2-pass")
     assert other.get(f"/sheets/{sheet_id}").status_code == 404

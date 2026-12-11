@@ -25,6 +25,8 @@ MESSAGES = {
     "user-deleted": ("info", "Account deleted, along with its saved sheets and sessions."),
     "password-reset": ("success", "Password reset. The volunteer was signed out everywhere."),
     "signed-out": ("info", "You have been signed out."),
+    "profile-saved": ("success", "Your details were saved."),
+    "user-updated": ("success", "Volunteer details updated."),
 }
 
 

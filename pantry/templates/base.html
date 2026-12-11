@@ -18,15 +18,15 @@
       </a>
       <nav class="mainnav" aria-label="Main">
         <a href="/dashboard" class="{{ 'active' if active == 'dashboard' }}">{{ icon('home') }}<span>Dashboard</span></a>
-        <a href="/referrals" class="{{ 'active' if active == 'new' }}">{{ icon('plus') }}<span>New referral</span></a>
-        <a href="/sheets" class="{{ 'active' if active == 'sheets' }}">{{ icon('file') }}<span>Saved sheets</span></a>
+        <a href="/referrals" class="{{ 'active' if active == 'new' }}">{{ icon('plus') }}<span>New<span class="hide-phone"> referral</span></span></a>
+        <a href="/sheets" class="{{ 'active' if active == 'sheets' }}">{{ icon('file') }}<span><span class="hide-phone">Saved s</span><span class="show-phone">S</span>heets</span></a>
         <a href="/directory" class="{{ 'active' if active == 'directory' }}">{{ icon('book') }}<span>Directory</span></a>
         {% if user.is_admin %}<a href="/admin/users" class="{{ 'active' if active == 'accounts' }}">{{ icon('users') }}<span>Accounts</span></a>{% endif %}
       </nav>
       <div class="usermenu">
         <a href="/account" class="userchip {{ 'active' if active == 'account' }}" title="Account settings">
-          <span class="avatar">{{ user.username[:1]|upper }}</span>
-          <span class="userchip-text"><strong>{{ user.username }}</strong><small>{{ 'Administrator' if user.is_admin else 'Volunteer' }}</small></span>
+          <span class="avatar">{{ user.display_name[:1]|upper }}</span>
+          <span class="userchip-text"><strong>{{ user.display_name }}</strong><small>{{ 'Administrator' if user.is_admin else 'Volunteer' }}</small></span>
         </a>
         <form method="post" action="/logout" class="inline">
           <button type="submit" class="btn btn-ghost btn-sm" title="Log out">{{ icon('logout') }}<span>Log out</span></button>
@@ -59,6 +59,14 @@
         var btn = form.querySelector('button[type=submit]');
         if (btn) { btn.disabled = true; btn.classList.add('is-loading'); btn.querySelector('.label').textContent = form.dataset.loading; }
         var note = form.querySelector('.loading-note'); if (note) note.hidden = false;
+      });
+    });
+    // Label each table cell with its column heading, so phones can show
+    // rows as stacked cards (see the 760px rule in style.css).
+    document.querySelectorAll('table.table').forEach(function (table) {
+      var heads = Array.prototype.map.call(table.querySelectorAll('thead th'), function (th) { return th.textContent.trim(); });
+      table.querySelectorAll('tbody tr').forEach(function (tr) {
+        Array.prototype.forEach.call(tr.children, function (td, i) { if (heads[i]) td.setAttribute('data-label', heads[i]); });
       });
     });
     // Destructive actions ask first.

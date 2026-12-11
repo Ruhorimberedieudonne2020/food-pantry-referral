@@ -4,12 +4,34 @@
 <div class="page-head">
   <div>
     <p class="eyebrow">Account settings</p>
-    <h1>{{ user.username }}</h1>
-    <p class="muted">{{ 'Administrator' if user.is_admin else 'Volunteer' }} · account created {{ user.created_at.strftime('%B %-d, %Y') }}</p>
+    <h1>{{ user.display_name }}</h1>
+    <p class="muted">@{{ user.username }} · {{ 'Administrator' if user.is_admin else 'Volunteer' }} · account created {{ user.created_at.strftime('%B %-d, %Y') }}</p>
   </div>
 </div>
 
+{% set p = profile or {'full_name': user.full_name or '', 'contact': user.contact or ''} %}
 <div class="grid-main">
+  <div>
+  <section class="card card-spaced">
+    <div class="card-head"><h2>{{ icon('user', 'icon icon-sm') }} Your details</h2></div>
+    {% if profile_error %}<div class="alert alert-error" role="alert">{{ icon('alert') }}<span>{{ profile_error }}</span></div>{% endif %}
+    {% if not user.full_name %}<div class="alert alert-info">{{ icon('info') }}<span>Add your full name so the team knows who this account belongs to.</span></div>{% endif %}
+    <form method="post" action="/account/profile" class="form form-narrow">
+      <div class="field">
+        <label for="full_name">Full name</label>
+        <input id="full_name" name="full_name" type="text" maxlength="120" autocomplete="name" required value="{{ p.full_name }}">
+      </div>
+      <div class="field">
+        <label for="contact">Contact phone or email <span class="muted">(optional)</span></label>
+        <input id="contact" name="contact" type="text" maxlength="120" autocomplete="off" value="{{ p.contact }}">
+        <p class="hint">Only you and the administrator can see this. Used to reach you about your account.</p>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">{{ icon('check') }}<span class="label">Save details</span></button>
+      </div>
+    </form>
+  </section>
+
   <section class="card">
     <div class="card-head"><h2>{{ icon('key', 'icon icon-sm') }} Change password</h2></div>
     {% if error %}<div class="alert alert-error" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>{% endif %}
@@ -32,6 +54,7 @@
       </div>
     </form>
   </section>
+  </div>
 
   <aside class="card card-muted">
     <h2>{{ icon('shield', 'icon icon-sm') }} How your account is protected</h2>

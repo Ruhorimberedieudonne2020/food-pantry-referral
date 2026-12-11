@@ -1,0 +1,126 @@
+"""Volunteer details: full name (required for new volunteers) and an
+optional contact, set by the admin at creation, editable by the admin and
+by the account owner, plus the column migration for existing databases."""
+
+import tempfile
+from pathlib import Path
+
+from sqlalchemy import create_engine, inspect, select, text
+
+from pantry import db as dbmod
+from pantry.cli import validate_profile
+from pantry.models import User
+
+from .conftest import VOLUNTEER
+
+
+def _user(name):
+    with dbmod.SessionLocal() as s:
+        return s.scalar(select(User).where(User.username == name))
+
+
+def _new(**fields):
+    data = {"full_name": "Maria Lopez", "username": "maria", "contact": "",
+            "password": "maria-pass-1", "confirm": "maria-pass-1"}
+    data.update(fields)
+    return data
+
+
+def test_create_volunteer_with_name_and_contact(admin, make_client):
+    r = admin.post("/admin/users", data=_new(contact=" 555-0199 "))
+    assert r.status_code == 303
+    u = _user("maria")
+    assert (u.full_name, u.contact, u.role) == ("Maria Lopez", "555-0199", "user")
+
+    page = admin.get("/admin/users").text
+    assert "Maria Lopez" in page and "@maria" in page and "555-0199" in page
+
+    c = make_client()
+    c.post("/login", data={"username": "maria", "password": "maria-pass-1"})
+    assert "Welcome back, Maria" in c.get("/dashboard").text
+
+
+def test_contact_is_optional(admin):
+    assert admin.post("/admin/users", data=_new()).status_code == 303
+    assert _user("maria").contact is None
+
+
+def test_create_rejects_missing_name_and_bad_contact_and_keeps_input(admin):
+    r = admin.post("/admin/users", data=_new(full_name="   "))
+    assert r.status_code == 400 and "Full name cannot be empty" in r.text
+    r = admin.post("/admin/users", data=_new(contact="call me"))
+    assert r.status_code == 400 and "phone number or an email" in r.text
+    assert 'value="Maria Lopez"' in r.text and 'value="maria"' in r.text  # form keeps what was typed
+    assert _user("maria") is None
+
+
+def test_validate_profile_rules():
+    assert validate_profile("  Ana   Diaz ", "ana@example.org") == ("Ana Diaz", "ana@example.org", None)
+    assert validate_profile("Ana", "+1 (202) 555-0142")[2] is None
+    assert validate_profile("Ana", "")[1:] == (None, None)
+    for bad in ["12345", "ana@", "ana@example", "not a phone", "1" * 16]:
+        assert validate_profile("Ana", bad)[2], bad
+    assert validate_profile("x" * 121, "")[2]
+
+
+def test_admin_edits_volunteer_details(admin, volunteer):
+    uid = _user(VOLUNTEER[0]).id
+    r = admin.post(f"/admin/users/{uid}/profile", data={"full_name": "Sam Lee", "contact": "sam@example.org"})
+    assert r.status_code == 303 and r.headers["location"] == "/admin/users?msg=user-updated"
+    u = _user(VOLUNTEER[0])
+    assert (u.full_name, u.contact) == ("Sam Lee", "sam@example.org")
+    assert "Sam Lee" in volunteer.get("/dashboard").text
+
+    r = admin.post(f"/admin/users/{uid}/profile", data={"full_name": "", "contact": ""})
+    assert r.status_code == 400 and _user(VOLUNTEER[0]).full_name == "Sam Lee"
+
+
+def test_volunteer_cannot_use_admin_profile_route(volunteer):
+    uid = _user(VOLUNTEER[0]).id
+    r = volunteer.post(f"/admin/users/{uid}/profile", data={"full_name": "Hacker", "contact": ""})
+    assert r.status_code == 403
+    assert _user(VOLUNTEER[0]).full_name == "Test Volunteer"
+
+
+def test_admin_profile_route_refuses_admin_accounts(admin):
+    aid = _user("admin").id
+    r = admin.post(f"/admin/users/{aid}/profile", data={"full_name": "Boss", "contact": ""})
+    assert r.status_code == 400 and _user("admin").full_name is None
+
+
+def test_user_edits_own_details(volunteer, admin):
+    r = volunteer.post("/account/profile", data={"full_name": "Robin Park", "contact": "202-555-0101"})
+    assert r.status_code == 303 and r.headers["location"] == "/account?msg=profile-saved"
+    assert "Robin Park" in volunteer.get("/account").text
+    r = volunteer.post("/account/profile", data={"full_name": "Robin Park", "contact": "nope"})
+    assert r.status_code == 400 and _user(VOLUNTEER[0]).contact == "202-555-0101"
+
+    # the admin (created without a name by the CLI) can add one the same way
+    assert "Add your full name" in admin.get("/account").text
+    assert admin.post("/account/profile", data={"full_name": "Desk Admin", "contact": ""}).status_code == 303
+    assert "Welcome back, Desk" in admin.get("/dashboard").text
+
+
+def test_profile_routes_require_sign_in(make_client):
+    c = make_client()
+    assert c.post("/account/profile", data={"full_name": "X", "contact": ""}).status_code == 401
+
+
+def test_init_db_adds_new_columns_to_an_existing_users_table():
+    """A database created before this change (users without full_name and
+    contact) gets the columns added, and its rows are kept."""
+    path = Path(tempfile.mkdtemp()) / "old.db"
+    engine = create_engine(f"sqlite:///{path}")
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE users (id INTEGER PRIMARY KEY, username VARCHAR(64) UNIQUE NOT NULL, "
+                          "password_hash VARCHAR(255) NOT NULL, role VARCHAR(16) NOT NULL, created_at DATETIME)"))
+        conn.execute(text("INSERT INTO users (username, password_hash, role) VALUES ('old', 'h', 'user')"))
+
+    dbmod.init_db(engine)
+    cols = {c["name"] for c in inspect(engine).get_columns("users")}
+    assert {"full_name", "contact"} <= cols
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT username, full_name FROM users")).all() == [("old", None)]
+
+    dbmod.init_db(engine)  # running it again changes nothing
+    assert dbmod._add_missing_columns(engine) == []

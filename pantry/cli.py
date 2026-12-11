@@ -8,6 +8,7 @@
 import argparse
 import getpass
 import json
+import re
 import sys
 from datetime import date, time
 from pathlib import Path
@@ -22,6 +23,10 @@ from .security import hash_password
 SEED_FILE = Path(__file__).with_name("seed_directory.json")
 MAX_USERNAME = 64
 MIN_PASSWORD = 8
+MAX_NAME = 120
+MAX_CONTACT = 120
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_PHONE_RE = re.compile(r"^[0-9+()\-. ]+$")
 
 
 def validate_password(password: str, confirm: str) -> str | None:
@@ -31,6 +36,24 @@ def validate_password(password: str, confirm: str) -> str | None:
     if password != confirm:
         return "The two passwords do not match."
     return None
+
+
+def validate_profile(full_name: str, contact: str) -> tuple[str, str | None, str | None]:
+    """Full name is required; contact is optional but must look like a phone
+    number or an email address. Returns (clean_name, clean_contact_or_None, error)."""
+    full_name = " ".join(full_name.split())
+    contact = contact.strip()
+    if not full_name:
+        return full_name, contact or None, "Full name cannot be empty."
+    if len(full_name) > MAX_NAME:
+        return full_name, contact or None, f"Full name must be at most {MAX_NAME} characters."
+    if contact:
+        digits = sum(ch.isdigit() for ch in contact)
+        is_email = "@" in contact and _EMAIL_RE.match(contact)
+        is_phone = "@" not in contact and _PHONE_RE.match(contact) and 7 <= digits <= 15
+        if len(contact) > MAX_CONTACT or not (is_email or is_phone):
+            return full_name, contact, "Contact must be a phone number or an email address."
+    return full_name, contact or None, None
 
 
 def validate_new_account(username: str, password: str, confirm: str) -> tuple[str, str | None]:

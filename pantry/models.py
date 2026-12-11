@@ -36,6 +36,12 @@ class User(Base):
     username: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(16), nullable=False, default=ROLE_USER)
+    # Profile. Nullable because accounts made before these columns existed
+    # (and the CLI-created admin) may not have them; the page falls back to
+    # the username. Contact is optional and shown only to the admin and the
+    # account owner.
+    full_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    contact: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     # Deleting a user removes their sessions and sheets, so an existing
@@ -50,6 +56,10 @@ class User(Base):
     @property
     def is_admin(self) -> bool:
         return self.role == ROLE_ADMIN
+
+    @property
+    def display_name(self) -> str:
+        return self.full_name or self.username
 
 
 class AuthSession(Base):

@@ -3,7 +3,7 @@ PostgreSQL (Amazon RDS) through the same SQLAlchemy code."""
 
 from collections.abc import Iterator
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -48,4 +48,29 @@ def get_db() -> Iterator[Session]:
 def init_db(bind: Engine | None = None) -> None:
     from . import models  # noqa: F401  (registers tables on Base.metadata)
 
-    Base.metadata.create_all(bind=bind or engine)
+    bind = bind or engine
+    Base.metadata.create_all(bind=bind)
+    _add_missing_columns(bind)
+
+
+# Columns added after the first deployment. create_all() makes new tables
+# but never changes existing ones, so these are added here. Additive and
+# nullable only: existing rows are kept and get NULL.
+_ADDED_COLUMNS = {
+    "users": {"full_name": "VARCHAR(120)", "contact": "VARCHAR(120)"},
+}
+
+
+def _add_missing_columns(bind: Engine) -> list[str]:
+    added = []
+    existing_tables = set(inspect(bind).get_table_names())
+    with bind.begin() as conn:
+        for table, columns in _ADDED_COLUMNS.items():
+            if table not in existing_tables:
+                continue
+            have = {c["name"] for c in inspect(conn).get_columns(table)}
+            for name, sql_type in columns.items():
+                if name not in have:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {sql_type}"))
+                    added.append(f"{table}.{name}")
+    return added

@@ -97,9 +97,9 @@ def test_admin_cannot_reset_or_delete_admin_from_web(admin):
 
 
 def test_new_accounts_need_8_char_password_and_no_spaces(admin):
-    r = admin.post("/admin/users", data={"username": "shorty", "password": "abc", "confirm": "abc"})
+    r = admin.post("/admin/users", data={"full_name": "Test Volunteer", "username": "shorty", "password": "abc", "confirm": "abc"})
     assert r.status_code == 400 and "at least 8" in r.text
-    r = admin.post("/admin/users", data={"username": "two words", "password": "long-enough-1", "confirm": "long-enough-1"})
+    r = admin.post("/admin/users", data={"full_name": "Test Volunteer", "username": "two words", "password": "long-enough-1", "confirm": "long-enough-1"})
     assert r.status_code == 400 and "spaces" in r.text
 
 

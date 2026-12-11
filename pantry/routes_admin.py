@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .auth import require_admin, revoke_user_sessions
-from .cli import MIN_PASSWORD, validate_new_account, validate_password
+from .cli import MIN_PASSWORD, validate_new_account, validate_password, validate_profile
 from .db import get_db
 from .models import ROLE_USER, STATUS_SAVED, AuthSession, Sheet, User
 from .security import hash_password
@@ -45,19 +45,29 @@ def list_users(request: Request, db: Session = Depends(get_db), admin: User = De
 @router.post("/users")
 def create_user(
     request: Request,
+    full_name: str = Form(""),
     username: str = Form(""),
+    contact: str = Form(""),
     password: str = Form(""),
     confirm: str = Form(""),
     db: Session = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
-    username, error = validate_new_account(username, password, confirm)
+    full_name, contact_clean, error = validate_profile(full_name, contact)
+    username, account_error = validate_new_account(username, password, confirm)
+    error = error or account_error
     if error:
-        return _users_page(request, db, admin, error=error, new_username=username, status_code=400)
+        return _users_page(
+            request, db, admin, error=error, status_code=400,
+            new={"full_name": full_name, "username": username, "contact": contact},
+        )
 
     # The admin page only creates regular accounts; the single admin is
     # created by the one-time CLI command.
-    db.add(User(username=username, password_hash=hash_password(password), role=ROLE_USER))
+    db.add(User(
+        username=username, full_name=full_name, contact=contact_clean,
+        password_hash=hash_password(password), role=ROLE_USER,
+    ))
     try:
         db.commit()
     except IntegrityError:
@@ -113,3 +123,24 @@ def reset_password(
     revoke_user_sessions(db, target.id)  # signed out everywhere
     db.commit()
     return RedirectResponse("/admin/users?msg=password-reset", status_code=303)
+
+
+@router.post("/users/{user_id}/profile")
+def update_profile(
+    user_id: int,
+    request: Request,
+    full_name: str = Form(""),
+    contact: str = Form(""),
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    target, error_page = _regular_user_or_error(request, db, admin, user_id)
+    if error_page:
+        return error_page
+    full_name, contact_clean, error = validate_profile(full_name, contact)
+    if error:
+        return _users_page(request, db, admin, error=f"{target.username}: {error}", edit_open=target.id, status_code=400)
+    target.full_name = full_name
+    target.contact = contact_clean
+    db.commit()
+    return RedirectResponse("/admin/users?msg=user-updated", status_code=303)

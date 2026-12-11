@@ -18,7 +18,7 @@ from .auth import (
     revoke_user_sessions,
     set_session_cookie,
 )
-from .cli import MIN_PASSWORD, validate_password
+from .cli import MIN_PASSWORD, validate_password, validate_profile
 from .db import get_db
 from .models import AuthSession, User
 from .security import hash_password, verify_password
@@ -103,3 +103,23 @@ def change_password(
     revoke_user_sessions(db, user.id, keep_session_id=session_row.id if session_row else None)
     db.commit()
     return RedirectResponse("/account?msg=password-changed", status_code=303)
+
+
+@router.post("/account/profile")
+def update_own_profile(
+    request: Request,
+    full_name: str = Form(""),
+    contact: str = Form(""),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    full_name, contact_clean, error = validate_profile(full_name, contact)
+    if error:
+        return render(
+            request, "account.html", user=user, active="account", min_password=MIN_PASSWORD,
+            profile_error=error, profile={"full_name": full_name, "contact": contact}, status_code=400,
+        )
+    user.full_name = full_name
+    user.contact = contact_clean
+    db.commit()
+    return RedirectResponse("/account?msg=profile-saved", status_code=303)

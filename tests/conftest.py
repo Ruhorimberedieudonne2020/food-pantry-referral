@@ -70,7 +70,7 @@ def admin(make_client):
 
 @pytest.fixture()
 def volunteer(admin, make_client):
-    r = admin.post("/admin/users", data={"username": VOLUNTEER[0], "password": VOLUNTEER[1], "confirm": VOLUNTEER[1]})
+    r = admin.post("/admin/users", data={"full_name": "Test Volunteer", "username": VOLUNTEER[0], "password": VOLUNTEER[1], "confirm": VOLUNTEER[1]})
     assert r.status_code == 303
     c = make_client()  # a separate browser session
     assert login(c, *VOLUNTEER).status_code == 303

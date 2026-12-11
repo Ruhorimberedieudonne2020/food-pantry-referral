@@ -88,9 +88,11 @@ All three use AWS free-tier resources. The model server needs 8 GiB of memory, b
 
 | For | Feature |
 |---|---|
-| Everyone | Sign in with a username and password; log out from any page; **change your own password** (current password required, 8+ characters; other signed-in browsers are signed out) |
+| Everyone | Sign in with a username and password; log out from any page; **change your own password** (current password required, 8+ characters; other signed-in browsers are signed out); **edit your own details** (full name, optional contact) |
 | Volunteers | **Dashboard** with saved-sheet count and recent sheets · **New referral** with progress indicator · draft sheet beside the directory rows with **automatic checks** · **Save / Discard** · **Saved sheets** with search, neighborhood filter, delete · **Print** a clean sheet to hand over · read-only **Directory** |
-| Administrator | **Accounts** page: create volunteers, **reset a volunteer's password** (signs them out everywhere), delete volunteers (their sheets and sessions go too), see each account's saved sheets and last sign-in. Every admin action is enforced on the server with `require_admin` |
+| Administrator | **Accounts** page: create volunteers with a **full name** (required), username, and **optional contact phone or email** (checked for format, visible only to the admin and the account owner); **edit** a volunteer's details; **reset a volunteer's password** (signs them out everywhere), delete volunteers (their sheets and sessions go too), see each account's saved sheets and last sign-in. Every admin action is enforced on the server with `require_admin` |
+
+**Responsive layout.** One stylesheet, no framework. Page width, spacing, and text size scale with the screen (CSS `clamp()`), up to a 1440 px page on large monitors. Below 1080 px the navigation shows icons only and side panels move under the main content. Below 760 px it becomes a tab bar with short labels, forms become one column, and tables turn into labelled cards so nothing scrolls sideways. Checked at 1920, 1440, 1024, 820, and 390 px wide.
 
 ### Scope
 
@@ -115,8 +117,11 @@ Screenshots of the current design are in [docs/screenshots/ui/](docs/screenshots
 | 08 | [Pantry directory](docs/screenshots/ui/ui-08-pantry-directory.png) |
 | 09 | [Volunteer changes their own password](docs/screenshots/ui/ui-09-volunteer-changed-password.png) |
 | 10 | [Volunteer opens the admin page: 403](docs/screenshots/ui/ui-10-volunteer-blocked-from-admin-403.png) |
-| 11 | [Phone layout](docs/screenshots/ui/ui-11-mobile-dashboard.png) |
+| 11, 16, 17 | Phone (390 px): [dashboard](docs/screenshots/ui/ui-11-mobile-dashboard.png), [accounts as stacked cards](docs/screenshots/ui/ui-16-phone-accounts-stacked.png), [saved sheet](docs/screenshots/ui/ui-17-phone-saved-sheet.png) |
+| 18, 19 | [Tablet (820 px) saved sheet](docs/screenshots/ui/ui-18-tablet-saved-sheet.png), [large desktop (1920 px) dashboard](docs/screenshots/ui/ui-19-large-desktop-dashboard.png) |
 | 12 | [No pantry open in the window: no model request is sent](docs/screenshots/ui/ui-12-no-pantry-open-message.png) |
+| 13, 14 | [New volunteer form with name and contact](docs/screenshots/ui/ui-13-new-volunteer-form-filled.png), [admin edits a volunteer's details](docs/screenshots/ui/ui-14-admin-edit-volunteer-details.png) |
+| 09b, 15 | [Volunteer's own details and password](docs/screenshots/ui/ui-09b-volunteer-account-details.png), [admin prompted to add their name](docs/screenshots/ui/ui-15-admin-account-add-your-name.png) |
 
 ---
 
@@ -187,7 +192,7 @@ python -m pantry.cli init-db
 python -m pantry.cli seed-directory
 python -m pantry.cli create-admin
 uvicorn pantry.main:app --reload     # open http://127.0.0.1:8000
-python -m pytest -q                  # 27 tests, uses a fake model
+python -m pytest -q                  # 38 tests, uses a fake model
 ```
 
 Generating a sheet locally needs a reachable vLLM server in `VLLM_BASE_URL`. Everything else works without one.
@@ -250,6 +255,8 @@ COOKIE_SECURE=false        # true only if you add HTTPS
    bash deploy/app/setup_app_host.sh   # installs, creates tables, seeds, starts systemd + Nginx
    ```
 
+3. To update a running host: `git pull`, then `.venv/bin/python -m pantry.cli init-db` (it creates missing tables and adds columns introduced later, such as `users.full_name` and `users.contact`, keeping existing rows), then `sudo systemctl restart pantry`.
+
 ### 5. Set up the initial admin (one-time)
 
 On the app host, from the repository directory:
@@ -283,7 +290,7 @@ aws rds delete-db-instance --db-instance-identifier <DB_INSTANCE_ID> --skip-fina
 
 ## Deployment checks
 
-All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). Screenshots are in [docs/screenshots/](docs/screenshots/). Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 27 tests) covers the same steps on SQLite and PostgreSQL.
+All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). Screenshots are in [docs/screenshots/](docs/screenshots/). Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 38 tests) covers the same steps on SQLite and PostgreSQL.
 
 | # | Check | Expected | Result on AWS |
 |---|---|---|---|
