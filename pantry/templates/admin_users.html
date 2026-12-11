@@ -66,7 +66,11 @@
               <button type="submit" class="btn btn-icon btn-icon-danger" title="Delete {{ u.username }}" aria-label="Delete {{ u.username }}">{{ icon('trash') }}</button>
             </form>
             {% else %}
-            <span class="muted small">Managed from the server</span>
+            {% if u.id == user.id %}
+            <a href="/account" class="btn btn-secondary btn-sm">{{ icon('key', 'icon icon-sm') }}<span class="label">Change my password</span></a>
+            {% else %}
+            <span class="muted small">Administrator account</span>
+            {% endif %}
             {% endif %}
           </td>
         </tr>

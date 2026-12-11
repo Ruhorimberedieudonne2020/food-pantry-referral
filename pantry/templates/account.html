@@ -39,7 +39,11 @@
       <li>Your password is stored only as an Argon2 hash, never as text.</li>
       <li>Changing it signs out every other browser where you are signed in; this one stays signed in.</li>
       <li>Sessions end after {{ session_hours }} hours, or when you press Log out.</li>
+      {% if user.is_admin %}
+      <li>Administrators change their password here. There is no web reset for the admin account, so keep it somewhere safe.</li>
+      {% else %}
       <li>Forgot your password? Ask the desk administrator to reset it.</li>
+      {% endif %}
     </ul>
   </aside>
 </div>

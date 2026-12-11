@@ -61,6 +61,18 @@ def test_change_password_requires_sign_in(make_client):
     assert r.status_code == 401
 
 
+def test_admin_can_change_own_password(admin, make_client):
+    page = admin.get("/admin/users").text
+    assert 'href="/account"' in page and "Change my password" in page
+
+    r = admin.post("/account/password", data={"current_password": ADMIN[1], "new_password": "new-admin-pass", "confirm": "new-admin-pass"})
+    assert r.status_code == 303 and r.headers["location"] == "/account?msg=password-changed"
+    assert admin.get("/admin/users").status_code == 200              # still signed in, still admin
+    fresh = make_client()
+    assert login(fresh, *ADMIN).status_code == 401                   # old password fails
+    assert login(fresh, ADMIN[0], "new-admin-pass").status_code == 303
+
+
 # --- admin password reset ------------------------------------------------------
 
 def test_admin_reset_signs_volunteer_out_and_sets_new_password(admin, volunteer, make_client):
