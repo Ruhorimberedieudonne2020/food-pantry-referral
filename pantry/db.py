@@ -58,7 +58,7 @@ def init_db(bind: Engine | None = None) -> None:
 # nullable only: existing rows are kept and get NULL.
 _ADDED_COLUMNS = {
     "users": {"full_name": "VARCHAR(120)", "contact": "VARCHAR(120)"},
-    "sessions": {"device": "VARCHAR(80)"},
+    "sessions": {"device": "VARCHAR(80)", "last_seen_at": "TIMESTAMP WITH TIME ZONE"},
 }
 
 

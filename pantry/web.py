@@ -15,6 +15,7 @@ from .models import User
 templates = Jinja2Templates(directory=str(Path(__file__).with_name("templates")))
 templates.env.globals["fmt_time"] = fmt_time
 templates.env.globals["session_hours"] = settings.session_hours
+templates.env.globals["session_idle_minutes"] = settings.session_idle_minutes
 
 
 def _asset_version() -> str:
@@ -38,6 +39,7 @@ MESSAGES = {
     "user-deleted": ("info", "Account deleted, along with its saved sheets and sessions."),
     "password-reset": ("success", "Password reset. The volunteer was signed out everywhere."),
     "signed-out": ("info", "You have been signed out."),
+    "timed-out": ("info", f"You were signed out after {settings.session_idle_minutes} minutes without activity. Sign in again to continue."),
     "profile-saved": ("success", "Your details were saved."),
     "others-signed-out": ("success", "Signed out of all other devices. This one stays signed in."),
     "user-updated": ("success", "Volunteer details updated."),

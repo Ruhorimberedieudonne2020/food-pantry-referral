@@ -3,7 +3,7 @@ password). There is no registration page: accounts are created by the
 one-time CLI command (first admin) or by an admin."""
 
 from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -14,13 +14,15 @@ from .auth import (
     get_current_session,
     get_current_user,
     get_optional_user,
+    load_session,
     revoke_session,
     revoke_user_sessions,
     set_session_cookie,
 )
 from .cli import MIN_PASSWORD, validate_password, validate_profile
+from .config import settings
 from .db import get_db
-from .models import STATUS_SAVED, AuthSession, Sheet, User
+from .models import STATUS_SAVED, AuthSession, Sheet, User, utcnow
 from .security import hash_password, verify_password
 from .web import render
 
@@ -155,3 +157,35 @@ def sign_out_other_devices(
     revoke_user_sessions(db, user.id, keep_session_id=session_row.id if session_row else None)
     db.commit()
     return RedirectResponse("/account?msg=others-signed-out#devices", status_code=303)
+
+
+def _session_state(row: AuthSession) -> dict:
+    left = (row.ends_at(settings.session_idle_minutes) - utcnow()).total_seconds()
+    return {"seconds_left": max(0, int(left)), "idle_minutes": settings.session_idle_minutes}
+
+
+@router.get("/session/status")
+def session_status(request: Request, db: Session = Depends(get_db)):
+    """How long this session has left. Checking does NOT count as activity,
+    so an open but unused tab still times out."""
+    row = load_session(db, request.cookies.get(SESSION_COOKIE), touch=False)
+    if row is None:
+        return JSONResponse({"signed_in": False}, status_code=401)
+    return {"signed_in": True, **_session_state(row)}
+
+
+@router.post("/session/ping")
+def session_ping(row: AuthSession | None = Depends(get_current_session), _user: User = Depends(get_current_user)):
+    """The "Stay signed in" button: a deliberate request, so it counts as activity."""
+    return {"signed_in": True, **_session_state(row)}
+
+
+@router.post("/session/end")
+def session_end(request: Request, db: Session = Depends(get_db)):
+    """Called by the page when the inactivity countdown runs out: ends the
+    session on the server first, so visiting the login page cannot revive
+    it. Harmless if the session is already gone."""
+    revoke_session(db, request.cookies.get(SESSION_COOKIE))
+    response = JSONResponse({"signed_in": False})
+    clear_session_cookie(response)
+    return response

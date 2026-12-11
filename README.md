@@ -99,6 +99,10 @@ All three use AWS free-tier resources. The model server needs 8 GiB of memory, b
 
 **Help assistant, how it works.** It follows the course's chat request flow (in `pantry/chat.py`). `GET /chat` checks the session cookie, redirects to login without a valid session, and loads that user's saved history from the `chat_messages` table. `POST /chat` (body: one message, at most 1,000 characters) checks the session again, **stores the user's message**, answers it, **stores the response**, and returns the updated conversation. The browser sends only the new message; the server builds the model's context from the user's own last 12 saved messages and adds its own system prompt with the how-to guide for the user's role. Every query filters by the signed-in user's id. `POST /chat/clear` deletes the user's conversation. The model call uses `max_tokens=160`, a repetition penalty, and a cleanup step (drops repeated lines, keeps at most 5 points), because Qwen2.5-0.5B tends to loop. Each model call is logged as `vllm_chat model=... latency_ms=... prompt_tokens=... completion_tokens=...`; guide answers are logged as `chat_guide topic=...`. On a model error the user sees a generic message (502); no address or key is shown. Measured on the deployment's model through the app: a free question took 13–16 s (CPU vLLM); guide answers are instant.
 
+### Sessions and inactivity timeout
+
+A session ends at whichever comes first: **30 minutes without activity** (`SESSION_IDLE_MINUTES`), **8 hours after sign-in** (`SESSION_HOURS`), Log out, a password change or reset, or account deletion. Each request with the session cookie refreshes `sessions.last_seen_at` (written at most once a minute); a request after the idle limit is refused and the session row is **revoked**, so it cannot come back. Two minutes before the limit, the page shows *Still there?* with a countdown and a **Stay signed in** button (`POST /session/ping`). When the countdown ends, the page calls `POST /session/end`, which revokes the session on the server, and then shows the login page with *You were signed out after 30 minutes without activity.* Checking the time left (`GET /session/status`) does not count as activity, so an open but unused tab still times out, while activity in another tab keeps the shared session alive. Tested in a browser with a 3-minute limit: the warning appeared after 60 s, Stay signed in worked, and the page reached the login screen 179 s after the last activity; opening the dashboard afterwards went to login.
+
 ### Course request flows: how this app maps to them
 
 | Lecture flow step | This app |
@@ -142,6 +146,7 @@ Screenshots of the current design are in [docs/screenshots/ui/](docs/screenshots
 | 20, 21 | [Edit dialog on a phone (bottom sheet)](docs/screenshots/ui/ui-20-phone-edit-dialog.png), [dialog reopens with the error and keeps what was typed](docs/screenshots/ui/ui-21-dialog-keeps-input-on-error.png) |
 | 22, 23, 24 | Settings: [volunteer on desktop](docs/screenshots/ui/ui-22-settings-volunteer.png), [admin on tablet, with Administration shortcuts](docs/screenshots/ui/ui-23-settings-admin-tablet.png), [phone](docs/screenshots/ui/ui-24-settings-phone.png) |
 | 26, 27 | Help assistant: [desktop, guide answer and AI answer](docs/screenshots/ui/ui-26-help-assistant-desktop.png), [phone with suggested questions](docs/screenshots/ui/ui-27-help-assistant-phone.png) |
+| 30, 31 | [Inactivity warning with Stay signed in](docs/screenshots/ui/ui-30-inactivity-warning.png), [login page after the timeout (test run with a 3-minute limit)](docs/screenshots/ui/ui-31-signed-out-after-inactivity.png) |
 | 28, 29 | [Assistant page with saved history](docs/screenshots/ui/ui-28-assistant-page-saved-history.png), [on a phone](docs/screenshots/ui/ui-29-assistant-page-phone.png) |
 | 18, 19 | [Tablet (820 px) saved sheet](docs/screenshots/ui/ui-18-tablet-saved-sheet.png), [large desktop (1920 px) dashboard](docs/screenshots/ui/ui-19-large-desktop-dashboard.png) |
 | 12 | [No pantry open in the window: no model request is sent](docs/screenshots/ui/ui-12-no-pantry-open-message.png) |
@@ -218,7 +223,7 @@ python -m pantry.cli init-db
 python -m pantry.cli seed-directory
 python -m pantry.cli create-admin
 uvicorn pantry.main:app --reload     # open http://127.0.0.1:8000
-python -m pytest -q                  # 69 tests, uses a fake model
+python -m pytest -q                  # 81 tests, uses a fake model
 ```
 
 Generating a sheet locally needs a reachable vLLM server in `VLLM_BASE_URL`. Everything else works without one.
@@ -235,6 +240,7 @@ VLLM_BASE_URL=http://<VLLM_PRIVATE_IP>:8000/v1
 VLLM_API_KEY=<VLLM_API_KEY>
 VLLM_MODEL=Qwen/Qwen2.5-0.5B-Instruct
 SESSION_HOURS=8
+SESSION_IDLE_MINUTES=30
 COOKIE_SECURE=false        # true only if you add HTTPS
 ```
 
@@ -281,7 +287,7 @@ COOKIE_SECURE=false        # true only if you add HTTPS
    bash deploy/app/setup_app_host.sh   # installs, creates tables, seeds, starts systemd + Nginx
    ```
 
-3. To update a running host: `git pull`, then `.venv/bin/python -m pantry.cli init-db` (it creates missing tables and adds columns introduced later, such as `users.full_name`, `users.contact`, and `sessions.device`, and new tables such as `chat_messages`, keeping existing rows), then `sudo systemctl restart pantry`.
+3. To update a running host: `git pull`, then `.venv/bin/python -m pantry.cli init-db` (it creates missing tables and adds columns introduced later, such as `users.full_name`, `users.contact`, `sessions.device`, and `sessions.last_seen_at`, and new tables such as `chat_messages`, keeping existing rows), then `sudo systemctl restart pantry`.
 
 ### 5. Set up the initial admin (one-time)
 
@@ -316,7 +322,7 @@ aws rds delete-db-instance --db-instance-identifier <DB_INSTANCE_ID> --skip-fina
 
 ## Deployment checks
 
-All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). Screenshots are in [docs/screenshots/](docs/screenshots/). Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 69 tests) covers the same steps on SQLite and PostgreSQL.
+All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). Screenshots are in [docs/screenshots/](docs/screenshots/). Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 81 tests) covers the same steps on SQLite and PostgreSQL.
 
 | # | Check | Expected | Result on AWS |
 |---|---|---|---|

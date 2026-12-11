@@ -62,6 +62,15 @@
     <span>Directory entries are sample data.</span>
   </footer>
 
+  <div class="idle-warning" id="idle-warning" role="alertdialog" aria-live="assertive" aria-labelledby="idle-title" hidden>
+    <span class="idle-icon">{{ icon('clock') }}</span>
+    <div class="idle-text">
+      <strong id="idle-title">Still there?</strong>
+      <span>For your security you will be signed out in <b id="idle-count">2:00</b> because this page has not been used.</span>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm" id="idle-stay">Stay signed in</button>
+  </div>
+
   {% if active != 'chat' %}
   <button type="button" class="chat-fab" data-chat-open aria-label="Open help assistant">
     {{ icon('chat') }}<span>Need<br>help?</span>
@@ -199,6 +208,54 @@
         initChat(page, { initial: JSON.parse(document.getElementById('chat-initial').textContent) }).focus();
         document.querySelectorAll('[data-chat-open]').forEach(function (b) { b.addEventListener('click', function () { page.querySelector('[data-chat-input]').focus(); }); });
       }
+    })();
+    // Inactivity timeout. The server ends a session after
+    // SESSION_IDLE_MINUTES without requests; this script warns 2 minutes
+    // before and then moves to the login page. Checking the time left does
+    // not count as activity, so an unused tab still times out.
+    (function () {
+      var box = document.getElementById('idle-warning');
+      if (!box) return;
+      var WARN = 120, count = document.getElementById('idle-count'), timer = null, tick = null, _fetch = window.fetch;
+      function goLogin() {
+        // End the session on the server first, then show the login page.
+        _fetch('/session/end', { method: 'POST' }).finally(function () { window.location.href = '/login?msg=timed-out'; });
+      }
+      function schedule(secondsLeft) {
+        clearTimeout(timer); clearInterval(tick); box.hidden = true;
+        if (secondsLeft <= 2) return goLogin();
+        if (secondsLeft <= WARN) return warn(secondsLeft);
+        timer = setTimeout(check, (secondsLeft - WARN) * 1000);
+      }
+      function check() {
+        fetch('/session/status', { headers: { 'Accept': 'application/json' } })
+          .then(function (r) { if (r.status === 401) throw 0; return r.json(); })
+          .then(function (d) { schedule(d.seconds_left); })   // another tab may have kept the session alive
+          .catch(goLogin);
+      }
+      function warn(left) {
+        box.hidden = false;
+        var end = Date.now() + left * 1000;
+        function draw() {
+          var s = Math.max(0, Math.round((end - Date.now()) / 1000));
+          count.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+          if (s <= 0) { clearInterval(tick); check(); }
+        }
+        draw(); tick = setInterval(draw, 1000);
+      }
+      document.getElementById('idle-stay').addEventListener('click', function () {
+        fetch('/session/ping', { method: 'POST', headers: { 'Accept': 'application/json' } })
+          .then(function (r) { if (r.status === 401) throw 0; return r.json(); })
+          .then(function (d) { schedule(d.seconds_left); })
+          .catch(goLogin);
+      });
+      // Any request the page makes (chat, history) counts as activity on the server.
+      window.fetch = function (url) {
+        var p = _fetch.apply(this, arguments);
+        if (typeof url === 'string' && url.indexOf('/session/') !== 0) p.then(function (r) { if (r.ok) schedule({{ session_idle_minutes }} * 60); });
+        return p;
+      };
+      schedule({{ session_idle_minutes }} * 60);   // this page load was activity
     })();
     // Destructive actions ask first.
     document.querySelectorAll('form[data-confirm]').forEach(function (form) {

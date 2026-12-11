@@ -56,25 +56,42 @@ def create_session(db: Session, user: User, user_agent: str | None = None) -> st
             token_hash=hash_session_token(token),
             expires_at=utcnow() + timedelta(hours=settings.session_hours),
             device=device_label(user_agent)[:80],
+            last_seen_at=utcnow(),
         )
     )
     db.commit()
     return token
 
 
-def load_session(db: Session, token: str | None) -> AuthSession | None:
+TOUCH_EVERY = timedelta(seconds=60)  # how often activity is written to the database
+
+
+def load_session(db: Session, token: str | None, touch: bool = True) -> AuthSession | None:
+    """Find a usable session for this token. A session is refused when it is
+    revoked, past its fixed expiry (SESSION_HOURS after sign-in), or idle
+    for longer than SESSION_IDLE_MINUTES. An idle session is also revoked,
+    so it can never come back. With touch=True this request counts as
+    activity."""
     if not token:
         return None
     row = db.scalar(select(AuthSession).where(AuthSession.token_hash == hash_session_token(token)))
     if row is None or row.revoked_at is not None:
         return None
-    if _aware(row.expires_at) <= utcnow():
+    now = utcnow()
+    if _aware(row.expires_at) <= now:
         return None
+    if row.idle_deadline(settings.session_idle_minutes) <= now:
+        row.revoked_at = now
+        db.commit()
+        return None
+    if touch and (row.last_seen_at is None or now - _aware(row.last_seen_at) >= TOUCH_EVERY):
+        row.last_seen_at = now
+        db.commit()
     return row
 
 
 def revoke_session(db: Session, token: str | None) -> None:
-    row = load_session(db, token)
+    row = load_session(db, token, touch=False)
     if row is not None:
         row.revoked_at = utcnow()
         db.commit()

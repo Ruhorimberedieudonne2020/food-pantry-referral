@@ -54,7 +54,7 @@ HOW TO USE THE PANTRY REFERRAL GUIDE
 - Settings (gear icon or Settings in the menu): edit your full name and optional contact; change your password (enter the current one, then the new one twice, at least 8 characters); see your signed-in devices and click Sign out all other devices.
 - Log out: the Log out button at the top right.
 - Privacy: your saved sheets are visible only to you. Not even the administrator can read them.
-- Sessions last 8 hours. If you are signed out, sign in again with your username and password.
+- For security you are signed out after 30 minutes without activity (a warning with a Stay signed in button appears 2 minutes before) and after 8 hours at most. Then sign in again with your username and password.
 """
 
 GUIDE_VOLUNTEER = """\
@@ -126,6 +126,8 @@ HELP_TOPICS = [
      "Click Saved sheets in the menu. Search by pantry, street, or phone, or filter by neighborhood, then click Open. Only you can see your sheets."),
     ("delete_sheet", "all", [["delete", "remove"], ["sheet", "referral"]],
      "Open the sheet from Saved sheets and click Delete, then confirm. This cannot be undone. A draft you have not saved can be dropped with Discard."),
+    ("session_timeout", "all", [["why", "automatically", "keeps", "kicked", "timeout", "inactive", "inactivity", "long", "expire", "expired"], ["out", "off", "signed", "logged", "session", "timeout", "stay", "expire", "expired"]],
+     f"For security, the app signs you out after {settings.session_idle_minutes} minutes without activity, which matters on shared desk computers. Two minutes before, a notice appears; click Stay signed in to continue. You are also signed out {settings.session_hours} hours after signing in. Just sign in again; your saved sheets and chat are kept."),
     ("logout", "all", [["log", "sign"], ["out", "off"]],
      "Click the log-out icon at the top right of any page. Signing in again needs your username and password."),
 ]

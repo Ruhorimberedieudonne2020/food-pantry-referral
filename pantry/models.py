@@ -1,7 +1,7 @@
 """Tables: users, sessions, pantries (the directory), and sheets (drafts and
 saved referral sheets, each owned by one user)."""
 
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy import (
     Date,
@@ -82,13 +82,28 @@ class AuthSession(Base):
     # Short browser/OS label (e.g. "Chrome on macOS") for the Settings page's
     # list of signed-in devices. Not used for any security decision.
     device: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    # Last request made with this session; refreshed at most once a minute.
+    # A session unused for SESSION_IDLE_MINUTES stops working.
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     user: Mapped[User] = relationship(back_populates="sessions")
 
+    def idle_deadline(self, idle_minutes: int) -> datetime:
+        seen = self.last_seen_at or self.created_at
+        seen = seen if seen.tzinfo else seen.replace(tzinfo=timezone.utc)
+        return seen + timedelta(minutes=idle_minutes)
+
+    def ends_at(self, idle_minutes: int) -> datetime:
+        """When this session stops working: the idle deadline or the fixed
+        expiry, whichever comes first."""
+        exp = self.expires_at if self.expires_at.tzinfo else self.expires_at.replace(tzinfo=timezone.utc)
+        return min(exp, self.idle_deadline(idle_minutes))
+
     @property
     def is_active(self) -> bool:
-        exp = self.expires_at if self.expires_at.tzinfo else self.expires_at.replace(tzinfo=timezone.utc)
-        return self.revoked_at is None and exp > utcnow()
+        from .config import settings
+
+        return self.revoked_at is None and self.ends_at(settings.session_idle_minutes) > utcnow()
 
 
 class ChatMessage(Base):

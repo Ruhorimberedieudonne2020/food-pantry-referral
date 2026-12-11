@@ -87,14 +87,14 @@
     <section class="card settings-section" id="devices">
       <div class="section-head">
         <h2>{{ icon('shield', 'icon icon-sm') }} Signed-in devices</h2>
-        <p class="muted small">Each sign-in lasts {{ session_hours }} hours or until you log out. Lost a device or used a shared computer? Sign the others out.</p>
+        <p class="muted small">You are signed out after {{ session_idle_minutes }} minutes without activity, and after {{ session_hours }} hours at most. Lost a device or used a shared computer? Sign the others out.</p>
       </div>
       {% macro device_row(s) %}
         <li>
           <span class="device-icon">{{ icon('cpu', 'icon icon-sm') }}</span>
           <div class="device-text">
             <span><strong>{{ s.device or 'Device not recorded' }}</strong>{% if s.id == current_session_id %} <span class="badge badge-brand">This device</span>{% endif %}</span>
-            <span class="muted small">Signed in {{ s.created_at.strftime('%b %-d, %H:%M') }} · expires {{ s.expires_at.strftime('%b %-d, %H:%M') }}</span>
+            <span class="muted small">Signed in {{ s.created_at.strftime('%b %-d, %H:%M') }} · last active {{ (s.last_seen_at or s.created_at).strftime('%H:%M') }}</span>
           </div>
         </li>
       {% endmacro %}
