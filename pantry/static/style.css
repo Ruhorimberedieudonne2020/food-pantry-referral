@@ -424,3 +424,24 @@ input:disabled { background: var(--bg); color: var(--muted); cursor: not-allowed
 .device-more { margin: -6px 0 16px; }
 .device-more summary { cursor: pointer; color: var(--brand-700); font-weight: 600; font-size: .88rem; padding: 4px 0 10px; }
 .device-more .device-list { margin-bottom: 0; }
+
+/* Admin dashboard */
+.admin-grid { margin-bottom: var(--gap); }
+.stat-link { text-decoration: none; color: inherit; transition: border-color .15s, box-shadow .15s; }
+.stat-link:hover { border-color: var(--brand-600); box-shadow: var(--shadow); }
+.task-list { list-style: none; margin: 0; padding: 0; }
+.task-list li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 0; }
+.task-list li + li { border-top: 1px solid var(--line); }
+.task-list strong { color: var(--ink); font-size: .93rem; }
+.task-list p { margin: 2px 0 0; color: var(--muted); font-size: .84rem; }
+.task-icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--brand-50); color: var(--brand-700); }
+.task-icon .icon { width: 17px; height: 17px; }
+.task-danger { background: var(--error-bg); color: var(--error-ink); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.dot-on { background: #12b76a; box-shadow: 0 0 0 3px #d1fadf; }
+.privacy-note { margin: 14px 0 0; display: flex; gap: 6px; align-items: flex-start; }
+.card[id], .card-spaced[id] { scroll-margin-top: 84px; }
+@media (max-width: 760px) {
+  .task-list li { grid-template-columns: 36px minmax(0, 1fr); }
+  .task-list li .btn { grid-column: 2; justify-self: start; }
+}

@@ -11,7 +11,7 @@
 
 {% if error and not edit_open and not reset_open %}<div class="alert alert-error" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>{% endif %}
 
-<section class="card card-spaced">
+<section class="card card-spaced" id="new-volunteer">
   <div class="card-head"><h2>{{ icon('plus', 'icon icon-sm') }} New volunteer</h2><span class="muted small">Share the password in person; they can change it under Account.</span></div>
   {% set n = new or {} %}
   <form method="post" action="/admin/users" class="form form-inline">
@@ -45,7 +45,7 @@
   </form>
 </section>
 
-<section class="card">
+<section class="card" id="team">
   <div class="card-head"><h2>Team</h2><span class="muted small">{{ users|length }} account{{ '' if users|length == 1 else 's' }}</span></div>
   <div class="table-wrap">
     <table class="table">

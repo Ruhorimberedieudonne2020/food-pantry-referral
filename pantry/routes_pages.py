@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from .auth import get_current_user
 from .db import get_db
 from .directory import neighborhoods
-from .models import STATUS_SAVED, WEEKDAYS, Pantry, Sheet, User
+from .models import ROLE_USER, STATUS_SAVED, WEEKDAYS, AuthSession, Pantry, Sheet, User
 from .web import render
 
 router = APIRouter()
@@ -28,9 +28,26 @@ def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depe
         "neighborhoods": len(neighborhoods(db)),
         "last_verified": db.scalar(select(func.max(Pantry.last_verified))),
     }
+    team = []
     if user.is_admin:
-        stats["volunteers"] = db.scalar(select(func.count()).select_from(User).where(User.role == "user"))
-    return render(request, "dashboard.html", user=user, active="dashboard", stats=stats, recent=recent)
+        # Admin overview: counts and sign-in times only. Sheet contents stay
+        # private to their owners (ownership is checked on every sheet route).
+        volunteers = db.scalars(select(User).where(User.role == ROLE_USER).order_by(User.full_name, User.username)).all()
+        sheet_counts = dict(db.execute(
+            select(Sheet.owner_id, func.count()).where(Sheet.status == STATUS_SAVED).group_by(Sheet.owner_id)
+        ).all())
+        last_sign_in = dict(db.execute(
+            select(AuthSession.user_id, func.max(AuthSession.created_at)).group_by(AuthSession.user_id)
+        ).all())
+        online = {s.user_id for s in db.scalars(select(AuthSession).where(AuthSession.revoked_at.is_(None))).all() if s.is_active}
+        team = [
+            {"user": v, "sheets": sheet_counts.get(v.id, 0), "last": last_sign_in.get(v.id), "online": v.id in online}
+            for v in volunteers
+        ]
+        stats["volunteers"] = len(volunteers)
+        stats["online"] = sum(1 for t in team if t["online"])
+        stats["team_sheets"] = sum(t["sheets"] for t in team)
+    return render(request, "dashboard.html", user=user, active="dashboard", stats=stats, recent=recent, team=team)
 
 
 @router.get("/directory")

@@ -92,3 +92,22 @@ def test_stylesheet_url_is_versioned_so_browsers_refetch_after_deploy(make_clien
     m = re.search(r'href="/static/style\.css\?v=([0-9a-f]{10})"', page)
     assert m
     assert make_client().get(f"/static/style.css?v={m.group(1)}").status_code == 200
+
+
+def test_admin_dashboard_shows_tasks_and_team_counts_but_no_sheet_content(admin, volunteer):
+    import re
+    r = volunteer.post("/referrals", data={"neighborhood": "Hope Street", "weekday": "1", "window_start": "17:00", "window_end": "23:59"})
+    sid = int(re.search(r"/sheets/(\d+)", r.headers["location"]).group(1))
+    volunteer.post(f"/sheets/{sid}/save")
+
+    page = admin.get("/dashboard").text
+    assert "Admin tasks" in page and "Team at a glance" in page
+    assert "Test Volunteer" in page and "@vol1 · 1 saved sheet" in page
+    assert "Volunteers signed in now" in page
+    assert "Hope Street Cupboard" not in page and f"/sheets/{sid}" not in page   # counts only, never content
+    assert admin.get(f"/sheets/{sid}").status_code == 404                       # and still no access
+
+
+def test_volunteer_dashboard_has_no_admin_panel(volunteer):
+    page = volunteer.get("/dashboard").text
+    assert "Admin tasks" not in page and "Team at a glance" not in page and "Add volunteer" not in page

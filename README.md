@@ -90,7 +90,7 @@ All three use AWS free-tier resources. The model server needs 8 GiB of memory, b
 |---|---|
 | Everyone | Sign in with a username and password; log out from any page; **change your own password** (current password required, 8+ characters; other signed-in browsers are signed out); **edit your own details** (full name, optional contact). All of this is on one **Settings** page in the main navigation, which also lists your **signed-in devices** (browser and system, this device marked) with **Sign out all other devices** |
 | Volunteers | **Dashboard** with saved-sheet count and recent sheets · **New referral** with progress indicator · draft sheet beside the directory rows with **automatic checks** · **Save / Discard** · **Saved sheets** with search, neighborhood filter, delete · **Print** a clean sheet to hand over · read-only **Directory** |
-| Administrator | **Accounts** page: create volunteers with a **full name** (required), username, and **optional contact phone or email** (checked for format, visible only to the admin and the account owner); **edit** a volunteer's details; edit and password reset open in a centered dialog (bottom sheet on phones) with a strong-password **Generate** button and **Show**; **reset a volunteer's password** (signs them out everywhere), delete volunteers (their sheets and sessions go too), see each account's saved sheets and last sign-in. Every admin action is enforced on the server with `require_admin` |
+| Administrator | Own **dashboard**: volunteer count, volunteers signed in now, sheets saved by volunteers (counts only, never content), an **Admin tasks** list with a button for each task, and **Team at a glance** (name, sheets, last sign-in). **Accounts** page: create volunteers with a **full name** (required), username, and **optional contact phone or email** (checked for format, visible only to the admin and the account owner); **edit** a volunteer's details; edit and password reset open in a centered dialog (bottom sheet on phones) with a strong-password **Generate** button and **Show**; **reset a volunteer's password** (signs them out everywhere), delete volunteers (their sheets and sessions go too), see each account's saved sheets and last sign-in. Every admin action is enforced on the server with `require_admin` |
 
 **Responsive layout.** One stylesheet, no framework. Page width, spacing, and text size scale with the screen (CSS `clamp()`), up to a 1440 px page on large monitors. Below 1080 px the navigation shows icons only and side panels move under the main content. Below 760 px it becomes a tab bar with short labels, forms become one column, and tables turn into labelled cards so nothing scrolls sideways. Checked at 1920, 1440, 1024, 820, and 390 px wide.
 
@@ -113,7 +113,7 @@ Screenshots of the current design are in [docs/screenshots/ui/](docs/screenshots
 | 03 | [New referral form](docs/screenshots/ui/ui-03-volunteer-new-referral-form.png) |
 | 04, 05 | [Draft sheet with checks](docs/screenshots/ui/ui-04-generated-sheet-with-checks.png), [after Save](docs/screenshots/ui/ui-05-sheet-saved.png) |
 | 06 | [Saved sheets list with search](docs/screenshots/ui/ui-06-my-saved-sheets.png) |
-| 07, 07b | [Volunteer dashboard](docs/screenshots/ui/ui-07-volunteer-dashboard.png), [admin dashboard](docs/screenshots/ui/ui-07b-admin-dashboard.png) |
+| 07, 07b | [Volunteer dashboard](docs/screenshots/ui/ui-07-volunteer-dashboard.png), [admin dashboard with tasks and team](docs/screenshots/ui/ui-07b-admin-dashboard.png), [on a phone](docs/screenshots/ui/ui-25-admin-dashboard-phone.png) |
 | 08 | [Pantry directory](docs/screenshots/ui/ui-08-pantry-directory.png) |
 | 09 | [Volunteer changes their own password](docs/screenshots/ui/ui-09-volunteer-changed-password.png) |
 | 10 | [Volunteer opens the admin page: 403](docs/screenshots/ui/ui-10-volunteer-blocked-from-admin-403.png) |
@@ -194,7 +194,7 @@ python -m pantry.cli init-db
 python -m pantry.cli seed-directory
 python -m pantry.cli create-admin
 uvicorn pantry.main:app --reload     # open http://127.0.0.1:8000
-python -m pytest -q                  # 48 tests, uses a fake model
+python -m pytest -q                  # 51 tests, uses a fake model
 ```
 
 Generating a sheet locally needs a reachable vLLM server in `VLLM_BASE_URL`. Everything else works without one.
@@ -292,7 +292,7 @@ aws rds delete-db-instance --db-instance-identifier <DB_INSTANCE_ID> --skip-fina
 
 ## Deployment checks
 
-All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). Screenshots are in [docs/screenshots/](docs/screenshots/). Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 48 tests) covers the same steps on SQLite and PostgreSQL.
+All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). Screenshots are in [docs/screenshots/](docs/screenshots/). Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 51 tests) covers the same steps on SQLite and PostgreSQL.
 
 | # | Check | Expected | Result on AWS |
 |---|---|---|---|

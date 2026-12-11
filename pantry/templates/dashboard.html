@@ -5,11 +5,79 @@
   <div>
     <p class="eyebrow">Dashboard</p>
     <h1>Welcome back, {{ user.display_name.split()[0] }}</h1>
+    {% if user.is_admin %}
+    <p class="muted">You manage the volunteer accounts. You can also write referrals yourself.</p>
+    {% else %}
     <p class="muted">Start a referral while the person is with you, or reopen a sheet you saved earlier.</p>
+    {% endif %}
   </div>
-  <a href="/referrals" class="btn btn-primary btn-lg">{{ icon('plus') }}<span class="label">New referral</span></a>
+  <div class="head-actions">
+    {% if user.is_admin %}<a href="/admin/users#new-volunteer" class="btn btn-secondary btn-lg">{{ icon('users') }}<span class="label">Add volunteer</span></a>{% endif %}
+    <a href="/referrals" class="btn btn-primary btn-lg">{{ icon('plus') }}<span class="label">New referral</span></a>
+  </div>
 </div>
 
+{% if user.is_admin %}
+<section class="stats">
+  <a class="stat stat-link" href="/admin/users">
+    <span class="stat-icon">{{ icon('users') }}</span>
+    <div><strong>{{ stats.volunteers }}</strong><span>Volunteer accounts</span></div>
+  </a>
+  <div class="stat">
+    <span class="stat-icon">{{ icon('shield') }}</span>
+    <div><strong>{{ stats.online }}</strong><span>Volunteers signed in now</span></div>
+  </div>
+  <div class="stat">
+    <span class="stat-icon">{{ icon('file') }}</span>
+    <div><strong>{{ stats.team_sheets }}</strong><span>Sheets saved by volunteers</span></div>
+  </div>
+  <a class="stat stat-link" href="/sheets">
+    <span class="stat-icon">{{ icon('book') }}</span>
+    <div><strong>{{ stats.saved }}</strong><span>Your own saved sheets</span></div>
+  </a>
+</section>
+
+<div class="grid-2 admin-grid">
+  <section class="card">
+    <div class="card-head"><h2>{{ icon('shield', 'icon icon-sm') }} Admin tasks</h2></div>
+    <ul class="task-list">
+      <li><span class="task-icon">{{ icon('plus') }}</span><div><strong>Add a volunteer</strong><p>Full name, username, optional contact, and a first password. Tell them the password in person.</p></div><a class="btn btn-secondary btn-sm" href="/admin/users#new-volunteer">Add</a></li>
+      <li><span class="task-icon">{{ icon('edit') }}</span><div><strong>Edit a volunteer's details</strong><p>Fix a name or contact. Usernames never change.</p></div><a class="btn btn-secondary btn-sm" href="/admin/users#team">Open</a></li>
+      <li><span class="task-icon">{{ icon('key') }}</span><div><strong>Reset a forgotten password</strong><p>Set a new one (or generate it). They are signed out on every device.</p></div><a class="btn btn-secondary btn-sm" href="/admin/users#team">Open</a></li>
+      <li><span class="task-icon task-danger">{{ icon('trash') }}</span><div><strong>Remove a volunteer who left</strong><p>Deletes the account, its saved sheets, and its sessions. Their open browser loses access at once.</p></div><a class="btn btn-secondary btn-sm" href="/admin/users#team">Open</a></li>
+      <li><span class="task-icon">{{ icon('settings') }}</span><div><strong>Keep your own account safe</strong><p>Change your password and sign out other devices in Settings. The admin account has no web reset.</p></div><a class="btn btn-secondary btn-sm" href="/account">Settings</a></li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>{{ icon('users', 'icon icon-sm') }} Team at a glance</h2>
+      <a href="/admin/users" class="link">Manage accounts {{ icon('arrow-right', 'icon icon-sm') }}</a>
+    </div>
+    {% if team %}
+    <ul class="list team-list">
+      {% for t in team %}
+      <li>
+        <a href="/admin/users#team" class="list-item">
+          <span class="avatar avatar-sm">{{ t.user.display_name[:1]|upper }}</span>
+          <span class="list-main"><strong>{{ t.user.display_name }}</strong><small>@{{ t.user.username }} · {{ t.sheets }} saved sheet{{ '' if t.sheets == 1 else 's' }}</small></span>
+          <span class="list-meta">{% if t.online %}<span class="dot dot-on"></span>Signed in{% elif t.last %}Last seen {{ t.last.strftime('%b %-d') }}{% else %}Never signed in{% endif %}</span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="muted small privacy-note">{{ icon('shield', 'icon icon-sm') }} You see counts only. Each volunteer's sheets are private to them; the server checks ownership on every request.</p>
+    {% else %}
+    <div class="empty">
+      {{ icon('users', 'icon icon-xl') }}
+      <p><strong>No volunteers yet.</strong></p>
+      <p class="muted">Create the first volunteer account, then sign in as them in a separate browser.</p>
+      <a href="/admin/users#new-volunteer" class="btn btn-secondary">Add a volunteer</a>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% else %}
 <section class="stats">
   <div class="stat">
     <span class="stat-icon">{{ icon('file') }}</span>
@@ -23,18 +91,13 @@
     <span class="stat-icon">{{ icon('map') }}</span>
     <div><strong>{{ stats.neighborhoods }}</strong><span>Neighborhoods covered</span></div>
   </div>
-  {% if user.is_admin %}
-  <div class="stat">
-    <span class="stat-icon">{{ icon('users') }}</span>
-    <div><strong>{{ stats.volunteers }}</strong><span>Volunteer accounts</span></div>
-  </div>
-  {% else %}
   <div class="stat">
     <span class="stat-icon">{{ icon('clock') }}</span>
     <div><strong>{{ stats.last_verified.strftime('%b %-d') if stats.last_verified else '—' }}</strong><span>Directory last verified</span></div>
   </div>
-  {% endif %}
 </section>
+
+{% endif %}
 
 <div class="grid-2">
   <section class="card">
