@@ -1,18 +1,39 @@
 {% extends "base.html" %}
-{% block title %}Sign in · Food Pantry Referral Guide{% endblock %}
+{% block title %}Sign in · Pantry Referral Guide{% endblock %}
+{% block body_class %}auth{% endblock %}
+{% block main_class %}auth-page{% endblock %}
 {% block content %}
-<section class="card narrow">
-  <h1>Sign in</h1>
-  <p class="muted">Accounts are created by the desk administrator.</p>
-  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-  <form method="post" action="/login">
-    <label>Username
-      <input name="username" autocomplete="username" required value="{{ username or '' }}">
-    </label>
-    <label>Password
-      <input name="password" type="password" autocomplete="current-password" required>
-    </label>
-    <button type="submit">Sign in</button>
-  </form>
-</section>
+<div class="auth-shell">
+  <section class="auth-hero">
+    <div class="brand brand-light">
+      <span class="brand-mark">{{ icon('leaf') }}</span>
+      <span class="brand-text"><strong>Pantry Referral Guide</strong><small>Campus food-security desk</small></span>
+    </div>
+    <h1>Hand every neighbor a referral they can trust.</h1>
+    <p>Enter a neighborhood and a pickup time. The guide finds the pantries that are actually open and writes a plain-language sheet, which you check before handing it over.</p>
+    <ul class="hero-points">
+      <li>{{ icon('map') }} Only pantries open in that window are used</li>
+      <li>{{ icon('check') }} Every address, time, and phone is checked against the directory</li>
+      <li>{{ icon('shield') }} Runs on a private model; requests never leave the desk's cloud</li>
+    </ul>
+  </section>
+
+  <section class="auth-card">
+    <h2>Sign in</h2>
+    <p class="muted">Use the username and password your desk administrator gave you.</p>
+    {% if error %}<div class="alert alert-error" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>{% endif %}
+    <form method="post" action="/login" class="form">
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" autocomplete="username" required autofocus value="{{ username or '' }}">
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block"><span class="label">Sign in</span>{{ icon('arrow-right') }}</button>
+    </form>
+    <p class="fineprint">No account? Accounts are created by the desk administrator; there is no self-registration.</p>
+  </section>
+</div>
 {% endblock %}

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Saved sheets · Pantry Referral Guide{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Saved sheets</p>
+    <h1>Your saved referrals</h1>
+    <p class="muted">Only you can see these. They stay after you sign out and after the app restarts.</p>
+  </div>
+  <a href="/referrals" class="btn btn-primary">{{ icon('plus') }}<span class="label">New referral</span></a>
+</div>
+
+<section class="card">
+  <form method="get" action="/sheets" class="toolbar">
+    <div class="field field-search">
+      <label for="q" class="sr-only">Search</label>
+      <span class="field-icon">{{ icon('search', 'icon icon-sm') }}</span>
+      <input id="q" type="search" name="q" value="{{ f.q }}" placeholder="Search by pantry, street, or phone">
+    </div>
+    <div class="field">
+      <label for="neighborhood" class="sr-only">Neighborhood</label>
+      <select id="neighborhood" name="neighborhood">
+        <option value="">All neighborhoods</option>
+        {% for n in neighborhoods %}<option value="{{ n }}" {% if f.neighborhood == n %}selected{% endif %}>{{ n }}</option>{% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-secondary"><span class="label">Filter</span></button>
+    {% if f.q or f.neighborhood %}<a href="/sheets" class="link">Clear</a>{% endif %}
+  </form>
+
+  {% if sheets %}
+  <div class="table-wrap">
+    <table class="table table-hover">
+      <thead><tr><th>Neighborhood</th><th>Day and window</th><th>Pantries</th><th>Saved</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+        {% for s in sheets %}
+        <tr>
+          <td><a href="/sheets/{{ s.id }}" class="strong-link">{{ s.neighborhood }}</a></td>
+          <td>{{ s.day_name }}<br><span class="muted">{{ fmt_time(s.window_start) }} – {{ fmt_time(s.window_end) }}</span></td>
+          <td>{{ s.pantry_id_list|length }}</td>
+          <td class="nowrap muted">{{ s.saved_at.strftime('%b %-d, %Y %H:%M') }}</td>
+          <td class="right nowrap">
+            <a href="/sheets/{{ s.id }}" class="btn btn-secondary btn-sm">Open</a>
+            <form method="post" action="/sheets/{{ s.id }}/delete" class="inline" data-confirm="Delete this saved sheet? This cannot be undone.">
+              <button type="submit" class="btn btn-icon" title="Delete" aria-label="Delete sheet">{{ icon('trash') }}</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted small">Showing {{ sheets|length }} of {{ total }} saved sheet{{ '' if total == 1 else 's' }}.</p>
+  {% elif total %}
+  <div class="empty">{{ icon('search', 'icon icon-xl') }}<p><strong>No sheets match this filter.</strong></p><a href="/sheets" class="link">Show all sheets</a></div>
+  {% else %}
+  <div class="empty">
+    {{ icon('file', 'icon icon-xl') }}
+    <p><strong>No saved sheets yet.</strong></p>
+    <p class="muted">Write a referral, check it, and press Save to keep it here.</p>
+    <a href="/referrals" class="btn btn-primary">{{ icon('plus') }}<span class="label">New referral</span></a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

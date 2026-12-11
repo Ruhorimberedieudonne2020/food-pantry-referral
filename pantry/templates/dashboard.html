@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Pantry Referral Guide{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Dashboard</p>
+    <h1>Welcome back, {{ user.username }}</h1>
+    <p class="muted">Start a referral while the person is with you, or reopen a sheet you saved earlier.</p>
+  </div>
+  <a href="/referrals" class="btn btn-primary btn-lg">{{ icon('plus') }}<span class="label">New referral</span></a>
+</div>
+
+<section class="stats">
+  <div class="stat">
+    <span class="stat-icon">{{ icon('file') }}</span>
+    <div><strong>{{ stats.saved }}</strong><span>Your saved sheets</span></div>
+  </div>
+  <div class="stat">
+    <span class="stat-icon">{{ icon('book') }}</span>
+    <div><strong>{{ stats.pantries }}</strong><span>Pantries in the directory</span></div>
+  </div>
+  <div class="stat">
+    <span class="stat-icon">{{ icon('map') }}</span>
+    <div><strong>{{ stats.neighborhoods }}</strong><span>Neighborhoods covered</span></div>
+  </div>
+  {% if user.is_admin %}
+  <div class="stat">
+    <span class="stat-icon">{{ icon('users') }}</span>
+    <div><strong>{{ stats.volunteers }}</strong><span>Volunteer accounts</span></div>
+  </div>
+  {% else %}
+  <div class="stat">
+    <span class="stat-icon">{{ icon('clock') }}</span>
+    <div><strong>{{ stats.last_verified.strftime('%b %-d') if stats.last_verified else '—' }}</strong><span>Directory last verified</span></div>
+  </div>
+  {% endif %}
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head">
+      <h2>Recent saved sheets</h2>
+      <a href="/sheets" class="link">View all {{ icon('arrow-right', 'icon icon-sm') }}</a>
+    </div>
+    {% if recent %}
+    <ul class="list">
+      {% for s in recent %}
+      <li>
+        <a href="/sheets/{{ s.id }}" class="list-item">
+          <span class="list-icon">{{ icon('file') }}</span>
+          <span class="list-main"><strong>{{ s.neighborhood }}</strong><small>{{ s.day_name }}, {{ fmt_time(s.window_start) }} – {{ fmt_time(s.window_end) }} · {{ s.pantry_id_list|length }} pantr{{ 'y' if s.pantry_id_list|length == 1 else 'ies' }}</small></span>
+          <span class="list-meta">{{ s.saved_at.strftime('%b %-d, %H:%M') }}</span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="empty">
+      {{ icon('file', 'icon icon-xl') }}
+      <p><strong>No saved sheets yet.</strong></p>
+      <p class="muted">Sheets you save appear here, and stay after you sign out or the app restarts.</p>
+      <a href="/referrals" class="btn btn-secondary">Write your first referral</a>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>How a referral works</h2></div>
+    <ol class="steps">
+      <li><span>1</span><div><strong>Enter where and when</strong><p>Neighborhood, day, and the time window the person can travel.</p></div></li>
+      <li><span>2</span><div><strong>The directory is filtered</strong><p>Only pantries open in that window are kept. The model never picks pantries.</p></div></li>
+      <li><span>3</span><div><strong>The model writes the sheet</strong><p>A private model rewrites each kept pantry in plain language.</p></div></li>
+      <li><span>4</span><div><strong>You check, then save or discard</strong><p>Compare with the directory rows and the automatic checks before handing it over.</p></div></li>
+    </ol>
+  </section>
+</div>
+{% endblock %}

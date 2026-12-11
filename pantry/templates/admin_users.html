@@ -1,41 +1,78 @@
 {% extends "base.html" %}
-{% block title %}Accounts · Food Pantry Referral Guide{% endblock %}
+{% block title %}Accounts · Pantry Referral Guide{% endblock %}
 {% block content %}
-<section class="card">
-  <h1>Accounts</h1>
-  {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
-  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Administration</p>
+    <h1>Accounts</h1>
+    <p class="muted">Create volunteer accounts, reset forgotten passwords, and remove volunteers who have left.</p>
+  </div>
+</div>
 
-  <h2>Create a volunteer account</h2>
-  <form method="post" action="/admin/users">
-    <div class="row">
-      <label>Username <input name="username" required autocomplete="off"></label>
-      <label>Password <input name="password" type="password" required autocomplete="new-password"></label>
-      <label>Repeat password <input name="confirm" type="password" required autocomplete="new-password"></label>
+{% if error %}<div class="alert alert-error" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>{% endif %}
+
+<div class="grid-main">
+  <section class="card">
+    <div class="card-head"><h2>Team</h2><span class="muted small">{{ users|length }} account{{ '' if users|length == 1 else 's' }}</span></div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>User</th><th>Role</th><th>Saved sheets</th><th>Last sign-in</th><th class="right">Actions</th></tr></thead>
+        <tbody>
+        {% for u in users %}
+          <tr>
+            <td>
+              <div class="user-cell">
+                <span class="avatar avatar-sm">{{ u.username[:1]|upper }}</span>
+                <span><strong>{{ u.username }}</strong>{% if u.id == user.id %} <span class="muted small">(you)</span>{% endif %}<br><span class="muted small">since {{ u.created_at.strftime('%b %-d, %Y') }}</span></span>
+              </div>
+            </td>
+            <td><span class="badge {{ 'badge-brand' if u.is_admin else 'badge-neutral' }}">{{ 'Administrator' if u.is_admin else 'Volunteer' }}</span></td>
+            <td>{{ sheet_counts.get(u.id, 0) }}</td>
+            <td class="nowrap muted">{{ last_sign_in[u.id].strftime('%b %-d, %H:%M') if last_sign_in.get(u.id) else 'Never' }}</td>
+            <td class="right nowrap">
+              {% if u.role == 'user' %}
+              <details class="popover" {% if reset_open == u.id %}open{% endif %}>
+                <summary class="btn btn-secondary btn-sm">{{ icon('key', 'icon icon-sm') }}<span class="label">Reset password</span></summary>
+                <form method="post" action="/admin/users/{{ u.id }}/password" class="popover-body form">
+                  <p class="small muted">Set a new password for <strong>{{ u.username }}</strong>. They will be signed out everywhere.</p>
+                  <div class="field"><label for="pw-{{ u.id }}">New password</label><input id="pw-{{ u.id }}" name="password" type="password" minlength="{{ min_password }}" autocomplete="new-password" required></div>
+                  <div class="field"><label for="cf-{{ u.id }}">Repeat password</label><input id="cf-{{ u.id }}" name="confirm" type="password" minlength="{{ min_password }}" autocomplete="new-password" required></div>
+                  <button type="submit" class="btn btn-primary btn-sm"><span class="label">Set password</span></button>
+                </form>
+              </details>
+              <form method="post" action="/admin/users/{{ u.id }}/delete" class="inline" data-confirm="Delete {{ u.username }}? Their saved sheets are deleted and they are signed out immediately.">
+                <button type="submit" class="btn btn-icon btn-icon-danger" title="Delete {{ u.username }}" aria-label="Delete {{ u.username }}">{{ icon('trash') }}</button>
+              </form>
+              {% else %}
+              <span class="muted small">Managed from the server</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
     </div>
-    <button type="submit">Create account</button>
-  </form>
+  </section>
 
-  <h2>Existing accounts</h2>
-  <table>
-    <thead><tr><th>Username</th><th>Role</th><th>Created</th><th></th></tr></thead>
-    <tbody>
-    {% for u in users %}
-      <tr>
-        <td>{{ u.username }}</td>
-        <td>{{ u.role }}</td>
-        <td class="meta">{{ u.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
-        <td>
-          {% if u.role == 'user' %}
-          <form method="post" action="/admin/users/{{ u.id }}/delete" class="inline"
-                onsubmit="return confirm('Delete {{ u.username }} and all of their saved sheets?');">
-            <button type="submit" class="danger">Delete</button>
-          </form>
-          {% endif %}
-        </td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-</section>
+  <aside class="card">
+    <div class="card-head"><h2>{{ icon('plus', 'icon icon-sm') }} New volunteer</h2></div>
+    <form method="post" action="/admin/users" class="form">
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" required autocomplete="off" value="{{ new_username or '' }}">
+        <p class="hint">No spaces. Volunteers sign in with this name; there is no email.</p>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" minlength="{{ min_password }}" required autocomplete="new-password">
+        <p class="hint">At least {{ min_password }} characters. Share it in person; they can change it under Account.</p>
+      </div>
+      <div class="field">
+        <label for="confirm">Repeat password</label>
+        <input id="confirm" name="confirm" type="password" minlength="{{ min_password }}" required autocomplete="new-password">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">{{ icon('plus') }}<span class="label">Create account</span></button>
+    </form>
+  </aside>
+</div>
 {% endblock %}

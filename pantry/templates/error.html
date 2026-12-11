@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} {{ title }} · Pantry Referral Guide{% endblock %}
+{% block main_class %}error-page{% endblock %}
+{% block content %}
+<section class="error-card">
+  <span class="error-code">{{ code }}</span>
+  <h1>{{ code }} {{ title }}</h1>
+  <p class="muted">{{ message }}</p>
+  <a href="{{ action[0] }}" class="btn btn-primary">{{ action[1] }}</a>
+</section>
+{% endblock %}

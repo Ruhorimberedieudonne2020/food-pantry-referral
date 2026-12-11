@@ -1,58 +1,65 @@
 {% extends "base.html" %}
-{% block title %}Referrals · Food Pantry Referral Guide{% endblock %}
+{% block title %}New referral · Pantry Referral Guide{% endblock %}
 {% block content %}
-<section class="card">
-  <h1>New referral</h1>
-  <p class="muted">Enter where and when the person can pick up food. Only pantries that match go to the model.</p>
-  {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
-  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-  {% set f = form or {} %}
-  <form method="post" action="/referrals">
-    <div class="row">
-      <label>Neighborhood
-        <select name="neighborhood" required>
-          {% for n in neighborhoods %}
-          <option value="{{ n }}" {% if f.neighborhood == n %}selected{% endif %}>{{ n }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label>Day
-        <select name="weekday" required>
-          {% for d in weekdays %}
-          <option value="{{ loop.index0 }}" {% if f.weekday == loop.index0 %}selected{% endif %}>{{ d }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label>Available from
-        <input type="time" name="window_start" value="{{ f.window_start or '17:00' }}" required>
-      </label>
-      <label>Available until
-        <input type="time" name="window_end" value="{{ f.window_end or '23:59' }}" required>
-      </label>
-    </div>
-    <button type="submit">Write referral sheet</button>
-    <span class="meta">The model can take up to a minute on the CPU server.</span>
-  </form>
-</section>
+<div class="page-head">
+  <div>
+    <p class="eyebrow">New referral</p>
+    <h1>Where and when can they pick up food?</h1>
+    <p class="muted">Only pantries open in this window are sent to the model. You will review the sheet before saving it.</p>
+  </div>
+</div>
 
-<section class="card">
-  <h2>Your saved sheets</h2>
-  {% if saved %}
-  <table>
-    <thead><tr><th>Saved</th><th>Neighborhood</th><th>Day and window</th><th></th></tr></thead>
-    <tbody>
-      {% for s in saved %}
-      <tr>
-        <td class="meta">{{ s.saved_at.strftime('%Y-%m-%d %H:%M') }}</td>
-        <td>{{ s.neighborhood }}</td>
-        <td>{{ s.day_name }}, {{ fmt_time(s.window_start) }} – {{ fmt_time(s.window_end) }}</td>
-        <td><a href="/sheets/{{ s.id }}">Open</a></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-  <p class="muted">No saved sheets yet.</p>
-  {% endif %}
-</section>
+<div class="grid-main">
+  <section class="card">
+    {% if error %}
+    <div class="alert {{ 'alert-warning' if no_match else 'alert-error' }}" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>
+    {% endif %}
+    {% set f = form or {} %}
+    <form method="post" action="/referrals" class="form" data-loading="Writing the sheet…">
+      <div class="form-row">
+        <div class="field">
+          <label for="neighborhood">Neighborhood</label>
+          <select id="neighborhood" name="neighborhood" required>
+            {% for n in neighborhoods %}
+            <option value="{{ n }}" {% if f.neighborhood == n %}selected{% endif %}>{{ n }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="weekday">Day</label>
+          <select id="weekday" name="weekday" required>
+            {% for d in weekdays %}
+            <option value="{{ loop.index0 }}" {% if f.weekday == loop.index0 %}selected{% endif %}>{{ d }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="window_start">Available from</label>
+          <input id="window_start" type="time" name="window_start" value="{{ f.window_start or '17:00' }}" required>
+        </div>
+        <div class="field">
+          <label for="window_end">Available until</label>
+          <input id="window_end" type="time" name="window_end" value="{{ f.window_end or '23:59' }}" required>
+          <p class="hint">Leave 23:59 for “any time after”.</p>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary btn-lg">{{ icon('file') }}<span class="label">Write referral sheet</span></button>
+        <p class="loading-note" hidden>{{ icon('clock', 'icon icon-sm') }} The private model usually takes 10–25 seconds. Please keep this page open.</p>
+      </div>
+    </form>
+  </section>
+
+  <aside class="card card-muted">
+    <h2>What happens next</h2>
+    <ol class="steps steps-compact">
+      <li><span>1</span><div><strong>Filter</strong><p>The directory keeps pantries in this neighborhood whose hours overlap the window.</p></div></li>
+      <li><span>2</span><div><strong>Write</strong><p>The model rewrites each kept pantry as a short paragraph. Nothing else is sent.</p></div></li>
+      <li><span>3</span><div><strong>Check</strong><p>You see the draft next to the directory rows, with automatic checks.</p></div></li>
+      <li><span>4</span><div><strong>Save or discard</strong><p>Saved sheets stay on your account; discarded drafts are deleted.</p></div></li>
+    </ol>
+  </aside>
+</div>
 {% endblock %}

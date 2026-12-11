@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Directory · Pantry Referral Guide{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Pantry directory</p>
+    <h1>Every pantry the guide can refer to</h1>
+    <p class="muted">These are the rows the referral filter searches. The model only ever sees the rows that match a request.</p>
+  </div>
+</div>
+
+<section class="card">
+  <form method="get" action="/directory" class="toolbar">
+    <div class="field">
+      <label for="neighborhood" class="sr-only">Neighborhood</label>
+      <select id="neighborhood" name="neighborhood">
+        <option value="">All neighborhoods</option>
+        {% for n in neighborhoods %}<option value="{{ n }}" {% if f.neighborhood == n %}selected{% endif %}>{{ n }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="weekday" class="sr-only">Day</label>
+      <select id="weekday" name="weekday">
+        <option value="">Any day</option>
+        {% for d in weekdays %}<option value="{{ loop.index0 }}" {% if f.weekday == loop.index0|string %}selected{% endif %}>{{ d }}</option>{% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-secondary"><span class="label">Filter</span></button>
+    {% if f.neighborhood or f.weekday %}<a href="/directory" class="link">Clear</a>{% endif %}
+    <span class="toolbar-meta muted">{{ total }} opening slot{{ '' if total == 1 else 's' }}</span>
+  </form>
+
+  {% for hood, rows in grouped.items() %}
+  <h2 class="group-title">{{ icon('map', 'icon icon-sm') }} {{ hood }}</h2>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Pantry</th><th>Open</th><th>Address</th><th>Phone</th><th>What to bring</th><th>How to get in</th><th>Verified</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td><strong>{{ r.name }}</strong></td>
+          <td class="nowrap">{{ r.day_name }}<br><span class="muted">{{ fmt_time(r.opens_at) }} – {{ fmt_time(r.closes_at) }}</span></td>
+          <td>{{ r.address }}</td>
+          <td class="nowrap">{{ r.phone }}</td>
+          <td>{{ r.what_to_bring }}</td>
+          <td>{{ r.pickup_note }}</td>
+          <td class="nowrap muted">{{ r.last_verified.strftime('%b %-d, %Y') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">{{ icon('search', 'icon icon-xl') }}<p><strong>No pantry is open for this filter.</strong></p><a href="/directory" class="link">Show the whole directory</a></div>
+  {% endfor %}
+</section>
+{% endblock %}

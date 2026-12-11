@@ -1,56 +1,88 @@
 {% extends "base.html" %}
-{% block title %}Referral sheet · Food Pantry Referral Guide{% endblock %}
+{% block title %}Referral sheet · {{ sheet.neighborhood }} · Pantry Referral Guide{% endblock %}
 {% block content %}
-<section class="card">
-  <h1>Referral sheet
-    {% if sheet.status == 'draft' %}<span class="badge draft">Draft: check before saving</span>
-    {% else %}<span class="badge">Saved</span>{% endif %}
-  </h1>
-  {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
-  <p class="meta">{{ sheet.neighborhood }} · {{ sheet.day_name }}, {{ fmt_time(sheet.window_start) }} – {{ fmt_time(sheet.window_end) }}</p>
-
-  <div class="sheet">{{ sheet.content }}</div>
-
-  <h2>Check against the directory</h2>
-  <ul class="checks">
-    {% for c in checks %}
-    <li class="{{ 'ok' if c.ok else 'warn' }}">{{ '✓' if c.ok else '!' }} {{ c.text }}</li>
-    {% endfor %}
-  </ul>
-
-  {% if sheet.status == 'draft' %}
-  <div class="actions">
-    <form method="post" action="/sheets/{{ sheet.id }}/save" class="inline">
-      <button type="submit">Save sheet</button>
-    </form>
-    <form method="post" action="/sheets/{{ sheet.id }}/discard" class="inline">
-      <button type="submit" class="secondary">Discard</button>
-    </form>
+<div class="page-head no-print">
+  <div>
+    <p class="eyebrow">{% if sheet.status == 'draft' %}Draft referral{% else %}Saved referral{% endif %}</p>
+    <h1>{{ sheet.neighborhood }} · {{ sheet.day_name }}</h1>
+    <p class="muted">{{ fmt_time(sheet.window_start) }} – {{ fmt_time(sheet.window_end) }} · {{ rows|length }} pantr{{ 'y' if rows|length == 1 else 'ies' }} kept by the directory filter</p>
   </div>
-  {% else %}
-  <div class="actions"><a href="/referrals">Back to referrals</a></div>
-  {% endif %}
-</section>
+  <div class="head-actions">
+    {% if sheet.status == 'draft' %}
+      <span class="badge badge-warning">{{ icon('alert', 'icon icon-sm') }} Draft: check before saving</span>
+    {% else %}
+      <span class="badge badge-success">{{ icon('check', 'icon icon-sm') }} Saved {{ sheet.saved_at.strftime('%b %-d, %H:%M') }}</span>
+      <button type="button" class="btn btn-secondary" onclick="window.print()">{{ icon('printer') }}<span class="label">Print</span></button>
+    {% endif %}
+  </div>
+</div>
 
-<section class="card">
-  <h2>Directory rows the model was given</h2>
-  <table>
-    <thead><tr><th>Pantry</th><th>Hours</th><th>Address</th><th>Phone</th><th>Bring</th><th>How to get in</th></tr></thead>
-    <tbody>
-      {% for r in rows %}
-      <tr>
-        <td>{{ r.name }}</td>
-        <td>{{ r.day_name }} {{ fmt_time(r.opens_at) }}–{{ fmt_time(r.closes_at) }}</td>
-        <td>{{ r.address }}</td>
-        <td>{{ r.phone }}</td>
-        <td>{{ r.what_to_bring }}</td>
-        <td>{{ r.pickup_note }}</td>
-      </tr>
+<div class="grid-main">
+  <section class="card sheet-card">
+    <div class="print-only print-head">
+      <strong>Food pantry referral</strong>
+      <span>{{ sheet.neighborhood }} · {{ sheet.day_name }}, {{ fmt_time(sheet.window_start) }} – {{ fmt_time(sheet.window_end) }}</span>
+    </div>
+    <div class="sheet">{{ sheet.content }}</div>
+    <p class="print-only print-foot">Prepared at the campus food-security desk. Hours can change, so please call before you go.</p>
+
+    <div class="sheet-actions no-print">
+      {% if sheet.status == 'draft' %}
+        <form method="post" action="/sheets/{{ sheet.id }}/save" class="inline">
+          <button type="submit" class="btn btn-primary">{{ icon('check') }}<span class="label">Save sheet</span></button>
+        </form>
+        <form method="post" action="/sheets/{{ sheet.id }}/discard" class="inline">
+          <button type="submit" class="btn btn-secondary">{{ icon('x') }}<span class="label">Discard</span></button>
+        </form>
+        <span class="hint">Save only if every check below is green and the facts match the directory rows.</span>
+      {% else %}
+        <a href="/sheets" class="btn btn-secondary">Back to saved sheets</a>
+        <form method="post" action="/sheets/{{ sheet.id }}/delete" class="inline" data-confirm="Delete this saved sheet? This cannot be undone.">
+          <button type="submit" class="btn btn-danger-ghost">{{ icon('trash') }}<span class="label">Delete</span></button>
+        </form>
+      {% endif %}
+    </div>
+  </section>
+
+  <aside class="card no-print">
+    <div class="card-head">
+      <h2>Automatic checks</h2>
+      {% if problems %}<span class="badge badge-warning">{{ problems }} to review</span>
+      {% else %}<span class="badge badge-success">All passed</span>{% endif %}
+    </div>
+    <p class="muted small">Each kept pantry's name, address, phone, and opening time must appear, with no extra entries or phone numbers.</p>
+    <ul class="checks">
+      {% for c in checks %}
+      <li class="{{ 'ok' if c.ok else 'warn' }}">{{ icon('check' if c.ok else 'alert', 'icon icon-sm') }}<span>{{ c.text }}</span></li>
       {% endfor %}
-    </tbody>
-  </table>
-  <p class="meta">Written by {{ sheet.model }} in {{ '%.1f' % (sheet.latency_ms / 1000) }} s
-    {% if sheet.completion_tokens %}({{ sheet.prompt_tokens }} prompt + {{ sheet.completion_tokens }} completion tokens){% endif %}.
-    Directory last verified {{ rows[0].last_verified.strftime('%B %-d, %Y') if rows else 'unknown' }}.</p>
+    </ul>
+  </aside>
+</div>
+
+<section class="card no-print">
+  <div class="card-head"><h2>Directory rows the model was given</h2></div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Pantry</th><th>Hours</th><th>Address</th><th>Phone</th><th>What to bring</th><th>How to get in</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td><strong>{{ r.name }}</strong></td>
+          <td class="nowrap">{{ r.day_name }}<br><span class="muted">{{ fmt_time(r.opens_at) }} – {{ fmt_time(r.closes_at) }}</span></td>
+          <td>{{ r.address }}</td>
+          <td class="nowrap">{{ r.phone }}</td>
+          <td>{{ r.what_to_bring }}</td>
+          <td>{{ r.pickup_note }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="meta-row">
+    <span>{{ icon('cpu', 'icon icon-sm') }} {{ sheet.model }}</span>
+    <span>{{ icon('clock', 'icon icon-sm') }} {{ '%.1f' % (sheet.latency_ms / 1000) }} s</span>
+    {% if sheet.completion_tokens %}<span>{{ sheet.prompt_tokens }} prompt + {{ sheet.completion_tokens }} completion tokens</span>{% endif %}
+    <span>Directory verified {{ rows[0].last_verified.strftime('%B %-d, %Y') if rows else 'unknown' }}</span>
+  </div>
 </section>
 {% endblock %}

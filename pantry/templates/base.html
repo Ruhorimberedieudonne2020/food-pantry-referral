@@ -1,27 +1,70 @@
 <!DOCTYPE html>
+{% from "_icons.html" import icon %}
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Food Pantry Referral Guide{% endblock %}</title>
+  <title>{% block title %}Pantry Referral Guide{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23136f4f'/%3E%3Cpath d='M15 25a8 8 0 0 1-1.4-15.9C20 8 21.7 7.4 24 4.5c1.1 2.3 2.3 4.8 2.3 9.1C26.3 19.9 20.9 25 15 25z' fill='%23fff'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
-  <header class="topbar">
-    <a class="brand" href="/">Food Pantry Referral Guide</a>
-    {% if user %}
-    <nav>
-      <a href="/referrals">Referrals</a>
-      {% if user.is_admin %}<a href="/admin/users">Accounts</a>{% endif %}
-      <span class="who">{{ user.username }}{% if user.is_admin %} · admin{% endif %}</span>
-      <form method="post" action="/logout" class="inline">
-        <button type="submit" class="link">Log out</button>
-      </form>
-    </nav>
-    {% endif %}
+<body class="{% block body_class %}{% endblock %}">
+{% if user %}
+  <header class="appbar">
+    <div class="appbar-inner">
+      <a class="brand" href="/dashboard">
+        <span class="brand-mark">{{ icon('leaf') }}</span>
+        <span class="brand-text"><strong>Pantry Referral Guide</strong><small>Campus food-security desk</small></span>
+      </a>
+      <nav class="mainnav" aria-label="Main">
+        <a href="/dashboard" class="{{ 'active' if active == 'dashboard' }}">{{ icon('home') }}<span>Dashboard</span></a>
+        <a href="/referrals" class="{{ 'active' if active == 'new' }}">{{ icon('plus') }}<span>New referral</span></a>
+        <a href="/sheets" class="{{ 'active' if active == 'sheets' }}">{{ icon('file') }}<span>Saved sheets</span></a>
+        <a href="/directory" class="{{ 'active' if active == 'directory' }}">{{ icon('book') }}<span>Directory</span></a>
+        {% if user.is_admin %}<a href="/admin/users" class="{{ 'active' if active == 'accounts' }}">{{ icon('users') }}<span>Accounts</span></a>{% endif %}
+      </nav>
+      <div class="usermenu">
+        <a href="/account" class="userchip {{ 'active' if active == 'account' }}" title="Account settings">
+          <span class="avatar">{{ user.username[:1]|upper }}</span>
+          <span class="userchip-text"><strong>{{ user.username }}</strong><small>{{ 'Administrator' if user.is_admin else 'Volunteer' }}</small></span>
+        </a>
+        <form method="post" action="/logout" class="inline">
+          <button type="submit" class="btn btn-ghost btn-sm" title="Log out">{{ icon('logout') }}<span>Log out</span></button>
+        </form>
+      </div>
+    </div>
   </header>
-  <main>
+{% endif %}
+
+  <main class="page {% block main_class %}{% endblock %}">
+    {% if flash %}
+    <div class="alert alert-{{ flash[0] }}" role="status">
+      {{ icon('check' if flash[0] == 'success' else 'info') }}<span>{{ flash[1] }}</span>
+    </div>
+    {% endif %}
     {% block content %}{% endblock %}
   </main>
+
+{% if user %}
+  <footer class="appfooter">
+    <span>{{ icon('shield', 'icon icon-sm') }} Private prototype · the model runs on a private server inside AWS, reachable only through this app.</span>
+    <span>Directory entries are sample data.</span>
+  </footer>
+{% endif %}
+
+  <script>
+    // Long-running forms: disable the button and show progress so nobody double-submits.
+    document.querySelectorAll('form[data-loading]').forEach(function (form) {
+      form.addEventListener('submit', function () {
+        var btn = form.querySelector('button[type=submit]');
+        if (btn) { btn.disabled = true; btn.classList.add('is-loading'); btn.querySelector('.label').textContent = form.dataset.loading; }
+        var note = form.querySelector('.loading-note'); if (note) note.hidden = false;
+      });
+    });
+    // Destructive actions ask first.
+    document.querySelectorAll('form[data-confirm]').forEach(function (form) {
+      form.addEventListener('submit', function (e) { if (!confirm(form.dataset.confirm)) e.preventDefault(); });
+    });
+  </script>
 </body>
 </html>
