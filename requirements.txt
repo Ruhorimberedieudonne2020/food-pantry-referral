@@ -1,0 +1,22 @@
+# Web application
+fastapi==0.167.0
+uvicorn[standard]==0.56.0
+jinja2==3.1.6
+python-multipart==0.0.34
+
+# Database (SQLite locally, PostgreSQL on Amazon RDS in production)
+SQLAlchemy==2.1.10
+psycopg[binary]==3.3.10
+
+# Security
+argon2-cffi==25.1.0
+
+# vLLM client (OpenAI-compatible API)
+openai==3.66.0
+
+# Configuration
+python-dotenv==1.2.4
+
+# Tests
+pytest==9.2.0
+httpx==0.29.0
