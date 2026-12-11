@@ -41,28 +41,42 @@ class SheetGenerator(Protocol):
 
 
 def build_messages(rows: list[Pantry], neighborhood: str, day_name: str) -> list[dict]:
-    lines = []
-    for i, r in enumerate(rows, start=1):
-        lines.append(
-            f"{i}. Name: {r.name}\n"
-            f"   Hours: {r.day_name} {fmt_time(r.opens_at)} to {fmt_time(r.closes_at)}\n"
-            f"   Address: {r.address}\n"
-            f"   Phone: {r.phone}\n"
-            f"   What to bring: {r.what_to_bring}\n"
-            f"   How to get in: {r.pickup_note}"
-        )
+    """A fill-in-the-blanks layout works far better than prose instructions
+    with a 0.5B model: tested on the deployed server, prose instructions
+    produced a markdown table, while this layout produced the sheet."""
+    facts = "\n".join(
+        f"- {r.name} | {r.day_name} {fmt_time(r.opens_at)} to {fmt_time(r.closes_at)} | "
+        f"{r.address} | {r.phone} | {r.what_to_bring} | {r.pickup_note}"
+        for r in rows
+    )
+    template = "\n".join(
+        f"{i}. <name> - <day>, <opening time> to <closing time>, at <address>. "
+        "Call <phone>. <what to bring>. <how to get in>."
+        for i in range(1, len(rows) + 1)
+    )
     verified = max(r.last_verified for r in rows).strftime("%B %-d, %Y")
-    count = "One pantry" if len(rows) == 1 else f"{len(rows)} pantries"
+    count = "1 pantry" if len(rows) == 1 else f"{len(rows)} pantries"
+    verb = "is" if len(rows) == 1 else "are"
     user = (
-        f"Pantries near {neighborhood} that are open on {day_name}, earliest first:\n\n"
-        + "\n".join(lines)
-        + "\n\nWrite the referral sheet.\n"
-        f"- First line: \"{count} near {neighborhood} {'is' if len(rows) == 1 else 'are'} open on {day_name}.\"\n"
-        "- Then one numbered entry per pantry, in the same order. Each entry gives the name, "
-        "the day and hours, the address, the phone number, what to bring, and how to get in.\n"
-        f"- Last line: \"These hours were last checked on {verified}. If you can, call before you go.\""
+        "Facts (name | hours | address | phone | what to bring | how to get in):\n"
+        f"{facts}\n\n"
+        "Rewrite these facts as a referral sheet in plain sentences. Do not use a table. "
+        "Copy this exact layout and fill in each <...> from the facts, keeping the same order:\n\n"
+        f"{count} near {neighborhood} {verb} open on {day_name}.\n"
+        f"{template}\n"
+        f"These hours were last checked on {verified}. If you can, call before you go."
     )
     return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
+
+
+_MARKDOWN_RE = re.compile(r"\*\*|__|^#+\s*", re.MULTILINE)
+
+
+def clean_output(text: str) -> str:
+    """Drop markdown emphasis/headings and extra blank lines; the sheet is
+    shown and printed as plain text."""
+    text = _MARKDOWN_RE.sub("", text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
 _client: OpenAI | None = None
@@ -88,13 +102,13 @@ def generate_sheet(rows: list[Pantry], neighborhood: str, day_name: str) -> Gene
     resp = _get_client().chat.completions.create(
         model=settings.vllm_model,
         messages=messages,
-        temperature=0.2,
+        temperature=0.1,
         max_tokens=400,
     )
     latency_ms = round((_time.perf_counter() - start) * 1000)
     usage = resp.usage
     gen = Generation(
-        content=(resp.choices[0].message.content or "").strip(),
+        content=clean_output(resp.choices[0].message.content or ""),
         model=resp.model or settings.vllm_model,
         latency_ms=latency_ms,
         prompt_tokens=usage.prompt_tokens if usage else None,
