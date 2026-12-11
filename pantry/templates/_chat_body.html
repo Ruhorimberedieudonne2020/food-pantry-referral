@@ -1,0 +1,19 @@
+<div class="chat-log" data-chat-log aria-live="polite"></div>
+<div class="chat-suggest" data-chat-suggest>
+  <button type="button">How do I write a referral?</button>
+  <button type="button">How do I save and print a sheet?</button>
+  <button type="button">How do I change my password?</button>
+  {% if user.is_admin %}
+  <button type="button">How do I add a volunteer?</button>
+  <button type="button">How do I reset a volunteer's password?</button>
+  <button type="button">How do I remove a volunteer?</button>
+  {% else %}
+  <button type="button">I forgot my password. What do I do?</button>
+  <button type="button">What if no pantry is open?</button>
+  {% endif %}
+</div>
+<p class="chat-note">{{ icon('info', 'icon icon-sm') }}<span>AI answers can be wrong. Check pantry hours, addresses, and phones in the <a href="/directory">Directory</a>.</span></p>
+<form class="chat-form" data-chat-form>
+  <textarea data-chat-input rows="1" maxlength="1000" placeholder="Ask anything…" aria-label="Message" required></textarea>
+  <button type="submit" class="chat-send" data-chat-send aria-label="Send">{{ icon('arrow-right') }}</button>
+</form>

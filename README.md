@@ -91,13 +91,29 @@ All three use AWS free-tier resources. The model server needs 8 GiB of memory, b
 | Everyone | Sign in with a username and password; log out from any page; **change your own password** (current password required, 8+ characters; other signed-in browsers are signed out); **edit your own details** (full name, optional contact). All of this is on one **Settings** page in the main navigation, which also lists your **signed-in devices** (browser and system, this device marked) with **Sign out all other devices** |
 | Volunteers | **Dashboard** with saved-sheet count and recent sheets · **New referral** with progress indicator · draft sheet beside the directory rows with **automatic checks** · **Save / Discard** · **Saved sheets** with search, neighborhood filter, delete · **Print** a clean sheet to hand over · read-only **Directory** |
 | Administrator | Own **dashboard**: volunteer count, volunteers signed in now, sheets saved by volunteers (counts only, never content), an **Admin tasks** list with a button for each task, and **Team at a glance** (name, sheets, last sign-in). **Accounts** page: create volunteers with a **full name** (required), username, and **optional contact phone or email** (checked for format, visible only to the admin and the account owner); **edit** a volunteer's details; edit and password reset open in a centered dialog (bottom sheet on phones) with a strong-password **Generate** button and **Show**; **reset a volunteer's password** (signs them out everywhere), delete volunteers (their sheets and sessions go too), see each account's saved sheets and last sign-in. Every admin action is enforced on the server with `require_admin` |
-| Everyone | **Help assistant**: a round *Need help?* button on every page opens a chat panel (bottom sheet on phones) with suggested questions for your role. Common how-to questions (write, save, print, find a sheet, change password, sign out devices, and for the admin: add, edit, reset, remove volunteers) are answered instantly from a built-in **help guide**, so the answer is always correct. Any other question goes to the private vLLM model with a role-aware guide, and the answer is labelled *AI answer · may be wrong*. Requires a signed-in session; the browser never sees the model endpoint or key; conversations are **not stored** |
+| Everyone | **Help assistant**: a round *Need help?* button on every page opens a chat panel (bottom sheet on phones) with suggested questions for your role. Common how-to questions (write, save, print, find a sheet, change password, sign out devices, and for the admin: add, edit, reset, remove volunteers) are answered instantly from a built-in **help guide**, so the answer is always correct. Any other question goes to the private vLLM model with a role-aware guide, and the answer is labelled *AI answer · may be wrong*. Also a full **Assistant** page in the menu. Requires a signed-in session; the browser never sees the model endpoint or key. Each user's conversation is **saved to their account** (only they can see it), reloads when they come back, and can be removed with **Clear history**; deleting a user deletes it |
 
 **Responsive layout.** One stylesheet, no framework. Page width, spacing, and text size scale with the screen (CSS `clamp()`), up to a 1440 px page on large monitors. Below 1080 px the navigation shows icons only and side panels move under the main content. Below 760 px it becomes a tab bar with short labels, forms become one column, and tables turn into labelled cards so nothing scrolls sideways. Checked at 1920, 1440, 1024, 820, and 390 px wide.
 
 **Design.** A white top bar (app name, quick actions, help, your name, settings, log out) over a dark green menu bar; each page title sits on a green banner; dashboard tiles carry a colored top band. Our own name, colors, and leaf mark; no third-party logos.
 
-**Help assistant, how it works.** `POST /chat` (in `pantry/chat.py`) requires `get_current_user`, keeps only `user`/`assistant` turns from the browser (a browser-sent `system` turn is dropped), uses the last 12 turns and at most 1,000 characters per message, and adds the server's own system prompt with the how-to guide for the user's role. The model call uses `max_tokens=160`, a repetition penalty, and a cleanup step (drops repeated lines, keeps at most 5 points), because Qwen2.5-0.5B tends to loop. Each model call is logged as `vllm_chat model=... latency_ms=... prompt_tokens=... completion_tokens=...`; guide answers are logged as `chat_guide topic=...`. On a model error the user sees a generic message (502); no address or key is shown. Measured on the deployment's model through the app: a free question took 13–16 s (CPU vLLM); guide answers are instant.
+**Help assistant, how it works.** It follows the course's chat request flow (in `pantry/chat.py`). `GET /chat` checks the session cookie, redirects to login without a valid session, and loads that user's saved history from the `chat_messages` table. `POST /chat` (body: one message, at most 1,000 characters) checks the session again, **stores the user's message**, answers it, **stores the response**, and returns the updated conversation. The browser sends only the new message; the server builds the model's context from the user's own last 12 saved messages and adds its own system prompt with the how-to guide for the user's role. Every query filters by the signed-in user's id. `POST /chat/clear` deletes the user's conversation. The model call uses `max_tokens=160`, a repetition penalty, and a cleanup step (drops repeated lines, keeps at most 5 points), because Qwen2.5-0.5B tends to loop. Each model call is logged as `vllm_chat model=... latency_ms=... prompt_tokens=... completion_tokens=...`; guide answers are logged as `chat_guide topic=...`. On a model error the user sees a generic message (502); no address or key is shown. Measured on the deployment's model through the app: a free question took 13–16 s (CPU vLLM); guide answers are instant.
+
+### Course request flows: how this app maps to them
+
+| Lecture flow step | This app |
+|---|---|
+| New user visits a registration page and enters an email and password | **Deliberately not implemented.** The final-project requirements say "no email or self-registration step": the administrator creates accounts (Accounts page), and the one admin is created with `python -m pantry.cli create-admin`. Both validate the input (username without spaces, password of 8+ characters entered twice). |
+| Normalize the email (trim, lowercase) | Usernames are trimmed and **lowercased** when created and when signing in, so `Vol1` and `vol1` are one account. |
+| Hash the password; store the hash, not the raw password | Argon2 (`argon2-cffi`); only `users.password_hash` is stored. |
+| Returning user signs in; verify against the stored hash | `POST /login` looks up the lowercased username and verifies with Argon2. |
+| On success, create a session and redirect | A random session token is set as an HttpOnly cookie; only its SHA-256 hash is stored in `sessions`. The redirect goes to the Dashboard, which links to the Assistant. |
+| On failure, do not reveal whether the user name or password was wrong | Always "Invalid username or password.", with the same hashing work for unknown users (dummy hash). |
+| Browser requests the chat page; check the session cookie; no valid session → login | `GET /chat` uses `get_current_user`; without a valid, unexpired, unrevoked session it redirects to `/login`. |
+| Valid session → load that user's chat history | `chat_messages` rows where `owner_id` is the signed-in user, oldest first. |
+| On a prompt: check the session again, store the message | `POST /chat` depends on `get_current_user` again, then inserts the user's row. |
+| Send the prompt to vLLM on the separate model server over the VPC private network | The app host calls `http://<vLLM private IP>:8000/v1` (security group allows only the app host). Common how-to questions are answered from the built-in help guide instead. |
+| Store the model response; return the updated conversation | The assistant row is inserted (with model name and latency), and the response contains the whole conversation. |
 
 ### Scope
 
@@ -126,6 +142,7 @@ Screenshots of the current design are in [docs/screenshots/ui/](docs/screenshots
 | 20, 21 | [Edit dialog on a phone (bottom sheet)](docs/screenshots/ui/ui-20-phone-edit-dialog.png), [dialog reopens with the error and keeps what was typed](docs/screenshots/ui/ui-21-dialog-keeps-input-on-error.png) |
 | 22, 23, 24 | Settings: [volunteer on desktop](docs/screenshots/ui/ui-22-settings-volunteer.png), [admin on tablet, with Administration shortcuts](docs/screenshots/ui/ui-23-settings-admin-tablet.png), [phone](docs/screenshots/ui/ui-24-settings-phone.png) |
 | 26, 27 | Help assistant: [desktop, guide answer and AI answer](docs/screenshots/ui/ui-26-help-assistant-desktop.png), [phone with suggested questions](docs/screenshots/ui/ui-27-help-assistant-phone.png) |
+| 28, 29 | [Assistant page with saved history](docs/screenshots/ui/ui-28-assistant-page-saved-history.png), [on a phone](docs/screenshots/ui/ui-29-assistant-page-phone.png) |
 | 18, 19 | [Tablet (820 px) saved sheet](docs/screenshots/ui/ui-18-tablet-saved-sheet.png), [large desktop (1920 px) dashboard](docs/screenshots/ui/ui-19-large-desktop-dashboard.png) |
 | 12 | [No pantry open in the window: no model request is sent](docs/screenshots/ui/ui-12-no-pantry-open-message.png) |
 | 13, 14 | [New volunteer form with name and contact](docs/screenshots/ui/ui-13-new-volunteer-form-filled.png), [admin edits a volunteer's details](docs/screenshots/ui/ui-14-admin-edit-volunteer-details.png) |
@@ -201,7 +218,7 @@ python -m pantry.cli init-db
 python -m pantry.cli seed-directory
 python -m pantry.cli create-admin
 uvicorn pantry.main:app --reload     # open http://127.0.0.1:8000
-python -m pytest -q                  # 65 tests, uses a fake model
+python -m pytest -q                  # 69 tests, uses a fake model
 ```
 
 Generating a sheet locally needs a reachable vLLM server in `VLLM_BASE_URL`. Everything else works without one.
@@ -264,7 +281,7 @@ COOKIE_SECURE=false        # true only if you add HTTPS
    bash deploy/app/setup_app_host.sh   # installs, creates tables, seeds, starts systemd + Nginx
    ```
 
-3. To update a running host: `git pull`, then `.venv/bin/python -m pantry.cli init-db` (it creates missing tables and adds columns introduced later, such as `users.full_name`, `users.contact`, and `sessions.device`, keeping existing rows), then `sudo systemctl restart pantry`.
+3. To update a running host: `git pull`, then `.venv/bin/python -m pantry.cli init-db` (it creates missing tables and adds columns introduced later, such as `users.full_name`, `users.contact`, and `sessions.device`, and new tables such as `chat_messages`, keeping existing rows), then `sudo systemctl restart pantry`.
 
 ### 5. Set up the initial admin (one-time)
 
@@ -299,7 +316,7 @@ aws rds delete-db-instance --db-instance-identifier <DB_INSTANCE_ID> --skip-fina
 
 ## Deployment checks
 
-All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). Screenshots are in [docs/screenshots/](docs/screenshots/). Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 65 tests) covers the same steps on SQLite and PostgreSQL.
+All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). Screenshots are in [docs/screenshots/](docs/screenshots/). Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 69 tests) covers the same steps on SQLite and PostgreSQL.
 
 | # | Check | Expected | Result on AWS |
 |---|---|---|---|

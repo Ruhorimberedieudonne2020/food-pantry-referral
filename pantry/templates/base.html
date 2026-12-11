@@ -40,6 +40,7 @@
         <a href="/sheets" class="{{ 'active' if active == 'sheets' }}">{{ icon('file') }}<span><span class="hide-phone">Saved s</span><span class="show-phone">S</span>heets</span></a>
         <a href="/directory" class="{{ 'active' if active == 'directory' }}">{{ icon('book') }}<span>Directory</span></a>
         {% if user.is_admin %}<a href="/admin/users" class="{{ 'active' if active == 'accounts' }}">{{ icon('users') }}<span>Accounts</span></a>{% endif %}
+        <a href="/chat" class="{{ 'active' if active == 'chat' }}">{{ icon('chat') }}<span><span class="hide-phone">Assistant</span><span class="show-phone">Help</span></span></a>
         <a href="/account" class="{{ 'active' if active == 'account' }}">{{ icon('settings') }}<span>Settings</span></a>
       </div>
     </nav>
@@ -61,6 +62,7 @@
     <span>Directory entries are sample data.</span>
   </footer>
 
+  {% if active != 'chat' %}
   <button type="button" class="chat-fab" data-chat-open aria-label="Open help assistant">
     {{ icon('chat') }}<span>Need<br>help?</span>
   </button>
@@ -69,32 +71,14 @@
       <span class="chat-avatar">{{ icon('chat') }}</span>
       <div class="chat-title">
         <strong id="chat-title">Help assistant</strong>
-        <small>Private model on AWS · nothing is saved</small>
+        <small>Private model on AWS · saved to your account</small>
       </div>
-      <button type="button" class="icon-btn icon-btn-light" data-chat-reset title="New chat" aria-label="Start a new chat">{{ icon('edit') }}</button>
+      <a href="/chat" class="icon-btn icon-btn-light" title="Open full chat page" aria-label="Open full chat page">{{ icon('arrow-right') }}</a>
       <button type="button" class="icon-btn icon-btn-light" data-chat-close title="Close" aria-label="Close help assistant">{{ icon('x') }}</button>
     </div>
-    <div class="chat-log" id="chat-log" aria-live="polite"></div>
-    <div class="chat-suggest" id="chat-suggest">
-      <button type="button">How do I write a referral?</button>
-      <button type="button">How do I save and print a sheet?</button>
-      <button type="button">How do I change my password?</button>
-      {% if user.is_admin %}
-      <button type="button">How do I add a volunteer?</button>
-      <button type="button">How do I reset a volunteer's password?</button>
-      <button type="button">How do I remove a volunteer?</button>
-      {% else %}
-      <button type="button">I forgot my password. What do I do?</button>
-      <button type="button">What if no pantry is open?</button>
-      {% endif %}
-    </div>
-    <p class="chat-note">{{ icon('info', 'icon icon-sm') }}<span>AI answers can be wrong. Check pantry hours, addresses, and phones in the <a href="/directory">Directory</a>.</span></p>
-    <form class="chat-form" id="chat-form">
-      <label for="chat-input" class="sr-only">Message</label>
-      <textarea id="chat-input" rows="1" maxlength="1000" placeholder="Ask anything…" required></textarea>
-      <button type="submit" class="chat-send" aria-label="Send">{{ icon('arrow-right') }}</button>
-    </form>
+    {% include "_chat_body.html" %}
   </section>
+  {% endif %}
 {% endif %}
 
   <script>
@@ -146,52 +130,75 @@
         show(true);
       });
     });
-    // Help assistant. The conversation lives only in this page's memory and
-    // is sent to /chat with each message; the server stores nothing.
-    (function () {
-      var panel = document.getElementById('chat-panel');
-      if (!panel) return;
-      var log = document.getElementById('chat-log'), form = document.getElementById('chat-form');
-      var input = document.getElementById('chat-input'), send = form.querySelector('.chat-send');
-      var history = [];
-      var suggest = document.getElementById('chat-suggest');
+    // Help assistant. The server keeps each user's conversation; this code
+    // loads it, sends a message, and redraws the updated conversation.
+    function initChat(root, opts) {
+      var log = root.querySelector('[data-chat-log]'), form = root.querySelector('[data-chat-form]');
+      var input = root.querySelector('[data-chat-input]'), send = root.querySelector('[data-chat-send]');
+      var suggest = root.querySelector('[data-chat-suggest]'), clearBtn = root.querySelector('[data-chat-clear]');
       var GREETING = 'Hi{{ (' ' + user.display_name.split()[0]) if user else '' }}! I can walk you through anything in the app. Pick a question below or type your own.';
-      suggest.querySelectorAll('button').forEach(function (b) {
-        b.addEventListener('click', function () { input.value = b.textContent; form.requestSubmit(); });
-      });
       function bubble(role, text, meta) {
         var b = document.createElement('div'); b.className = 'chat-msg chat-' + role;
         var t = document.createElement('div'); t.className = 'chat-bubble'; t.textContent = text; b.appendChild(t);
         if (meta) { var m = document.createElement('small'); m.className = 'chat-meta'; m.textContent = meta; b.appendChild(m); }
-        log.appendChild(b); log.scrollTop = log.scrollHeight; return b;
+        log.appendChild(b); return b;
       }
-      function reset() { history = []; log.innerHTML = ''; bubble('assistant', GREETING); suggest.hidden = false; }
-      function open() { panel.hidden = false; document.body.classList.add('chat-open'); if (!log.children.length) reset(); input.focus(); }
-      function close() { panel.hidden = true; document.body.classList.remove('chat-open'); }
-      document.querySelectorAll('[data-chat-open]').forEach(function (b) { b.addEventListener('click', function () { panel.hidden ? open() : close(); }); });
-      panel.querySelector('[data-chat-close]').addEventListener('click', close);
-      panel.querySelector('[data-chat-reset]').addEventListener('click', function () { reset(); input.focus(); });
-      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) close(); });
-      input.addEventListener('input', function () { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 120) + 'px'; });
+      function metaFor(m) {
+        if (m.role !== 'assistant') return '';
+        return m.source === 'guide' ? 'From the help guide' : 'AI answer · ' + ((m.latency_ms || 0) / 1000).toFixed(1) + ' s · may be wrong';
+      }
+      function render(messages) {
+        log.innerHTML = ''; bubble('assistant', GREETING);
+        messages.forEach(function (m) { bubble(m.role, m.content, metaFor(m)); });
+        suggest.hidden = messages.length > 0; if (clearBtn) clearBtn.disabled = messages.length === 0;
+        log.scrollTop = log.scrollHeight;
+      }
+      function load() {
+        return fetch('/chat/history', { headers: { 'Accept': 'application/json' } })
+          .then(function (r) { if (r.status === 401) throw new Error('Your session has ended. Please sign in again.'); return r.json(); })
+          .then(function (d) { render(d.messages); })
+          .catch(function (e) { bubble('error', e.message); });
+      }
+      suggest.querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { input.value = b.textContent; form.requestSubmit(); }); });
+      input.addEventListener('input', function () { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 140) + 'px'; });
       input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+      if (clearBtn) clearBtn.addEventListener('click', function () {
+        if (!confirm('Delete your whole conversation? This cannot be undone.')) return;
+        fetch('/chat/clear', { method: 'POST', headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) { render(d.messages); input.focus(); });
+      });
       form.addEventListener('submit', function (e) {
         e.preventDefault();
         var text = input.value.trim(); if (!text || send.disabled) return;
-        history.push({ role: 'user', content: text }); bubble('user', text); suggest.hidden = true;
+        bubble('user', text); suggest.hidden = true;
         input.value = ''; input.style.height = 'auto'; send.disabled = true;
-        var typing = bubble('assistant', '…'); typing.classList.add('chat-typing');
-        fetch('/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: history.slice(-12) }) })
+        var typing = bubble('assistant', '…'); typing.classList.add('chat-typing'); log.scrollTop = log.scrollHeight;
+        fetch('/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify({ message: text }) })
           .then(function (r) {
             if (r.status === 401) throw new Error('Your session has ended. Please sign in again.');
-            return r.json().then(function (data) { if (!r.ok) throw new Error(data.error || 'Something went wrong.'); return data; });
+            return r.json().then(function (d) { if (!r.ok) { if (d.messages) render(d.messages); throw new Error(d.error || 'Something went wrong.'); } return d; });
           })
-          .then(function (data) {
-            typing.remove(); history.push({ role: 'assistant', content: data.reply });
-            bubble('assistant', data.reply, data.source === 'guide' ? 'From the help guide' : 'AI answer · ' + (data.latency_ms / 1000).toFixed(1) + ' s · may be wrong');
-          })
-          .catch(function (err) { typing.remove(); history.pop(); bubble('error', err.message); })
+          .then(function (d) { render(d.messages); })
+          .catch(function (err) { typing.remove(); bubble('error', err.message); log.scrollTop = log.scrollHeight; })
           .finally(function () { send.disabled = false; input.focus(); });
       });
+      if (opts && opts.initial) render(opts.initial);
+      return { load: load, focus: function () { input.focus({ preventScroll: true }); } };
+    }
+    (function () {
+      var panel = document.getElementById('chat-panel');
+      if (panel) {
+        var chat = initChat(panel), loaded = false;
+        function open() { panel.hidden = false; document.body.classList.add('chat-open'); if (!loaded) { loaded = true; chat.load(); } chat.focus(); }
+        function close() { panel.hidden = true; document.body.classList.remove('chat-open'); }
+        document.querySelectorAll('[data-chat-open]').forEach(function (b) { b.addEventListener('click', function () { panel.hidden ? open() : close(); }); });
+        panel.querySelector('[data-chat-close]').addEventListener('click', close);
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) close(); });
+      }
+      var page = document.getElementById('chat-page');
+      if (page) {
+        initChat(page, { initial: JSON.parse(document.getElementById('chat-initial').textContent) }).focus();
+        document.querySelectorAll('[data-chat-open]').forEach(function (b) { b.addEventListener('click', function () { page.querySelector('[data-chat-input]').focus(); }); });
+      }
     })();
     // Destructive actions ask first.
     document.querySelectorAll('form[data-confirm]').forEach(function (form) {

@@ -58,7 +58,9 @@ def validate_profile(full_name: str, contact: str) -> tuple[str, str | None, str
 
 def validate_new_account(username: str, password: str, confirm: str) -> tuple[str, str | None]:
     """Shared by the CLI and the admin page. Returns (clean_username, error)."""
-    username = username.strip()
+    # Normalize like an email address would be: trim and lowercase, so
+    # "Vol1" and "vol1" are the same account.
+    username = username.strip().lower()
     if not username:
         return username, "Username cannot be empty."
     if len(username) > MAX_USERNAME:

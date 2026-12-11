@@ -52,6 +52,9 @@ class User(Base):
     sheets: Mapped[list["Sheet"]] = relationship(
         back_populates="owner", cascade="all, delete-orphan", passive_deletes=True
     )
+    chat_messages: Mapped[list["ChatMessage"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True
+    )
 
     @property
     def is_admin(self) -> bool:
@@ -86,6 +89,24 @@ class AuthSession(Base):
     def is_active(self) -> bool:
         exp = self.expires_at if self.expires_at.tzinfo else self.expires_at.replace(tzinfo=timezone.utc)
         return self.revoked_at is None and exp > utcnow()
+
+
+class ChatMessage(Base):
+    """One message of a user's help-assistant conversation. Owned by one
+    user; deleted with the user (ON DELETE CASCADE)."""
+
+    __tablename__ = "chat_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    role: Mapped[str] = mapped_column(String(16), nullable=False)        # user | assistant
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    source: Mapped[str | None] = mapped_column(String(16), nullable=True)  # guide | model | error
+    model: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    latency_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Pantry(Base):

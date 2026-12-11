@@ -48,7 +48,7 @@ def login(
     password: str = Form(""),
     db: Session = Depends(get_db),
 ):
-    account = db.scalar(select(User).where(User.username == username.strip()))
+    account = db.scalar(select(User).where(User.username == username.strip().lower()))
     # Same message and the same hashing work whether the username or the
     # password was wrong, so the response does not reveal which.
     if not verify_password(password, account.password_hash if account else None):

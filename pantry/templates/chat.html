@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Assistant · Pantry Referral Guide{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Help assistant</p>
+    <h1>Ask how to do anything</h1>
+    <p class="muted">Common questions are answered from the help guide; others go to the private model on AWS. Your conversation is saved to your account and only you can see it.</p>
+  </div>
+</div>
+
+<div class="chat-page-grid">
+  <section class="card chat-page" id="chat-page">
+    <div class="chat-page-head">
+      <span class="chat-avatar chat-avatar-light">{{ icon('chat') }}</span>
+      <div class="chat-title"><strong>Conversation</strong><small class="muted">Saved · visible only to you</small></div>
+      <button type="button" class="btn btn-secondary btn-sm" data-chat-clear>{{ icon('trash', 'icon icon-sm') }}<span class="label">Clear history</span></button>
+    </div>
+    {% include "_chat_body.html" %}
+  </section>
+
+  <aside class="card card-muted">
+    <h2>{{ icon('shield', 'icon icon-sm') }} How the assistant works</h2>
+    <ol class="steps steps-compact">
+      <li><span>1</span><div><strong>You ask</strong><p>Your message is saved to your account.</p></div></li>
+      <li><span>2</span><div><strong>Help guide first</strong><p>Common how-to questions get an exact answer instantly.</p></div></li>
+      <li><span>3</span><div><strong>Otherwise the model</strong><p>The app sends your recent messages to the private vLLM server inside AWS. You never reach it directly.</p></div></li>
+      <li><span>4</span><div><strong>Answer saved</strong><p>The reply is saved and the conversation is shown again.</p></div></li>
+    </ol>
+    <p class="muted small">Clear history deletes every message. If an administrator removes your account, your conversation is deleted too.</p>
+  </aside>
+</div>
+<script type="application/json" id="chat-initial">{{ history|tojson }}</script>
+{% endblock %}

@@ -1,9 +1,16 @@
-"""Help chatbot: an open chat with the private vLLM model.
+"""Help assistant (chatbot), following the course's chat request flow:
 
-The browser keeps the conversation and sends the recent turns with each
-message; the server stores nothing. Every request needs a signed-in session,
-and the vLLM endpoint and key stay on the server, so the chatbot reaches the
-model only through the application's access controls."""
+GET  /chat          chat page; no valid session -> redirect to login;
+                    loads the signed-in user's saved history
+POST /chat          checks the session again, stores the user's message,
+                    sends the conversation to vLLM on the private model
+                    server (or answers from the built-in help guide), stores
+                    the response, and returns the updated conversation
+GET  /chat/history  the user's saved conversation as JSON (for the panel)
+POST /chat/clear    deletes the user's conversation
+
+Every query is filtered by the signed-in user's id, so a user only ever sees
+their own messages. The vLLM endpoint and key stay on the server."""
 
 import logging
 import re
@@ -11,19 +18,24 @@ import time as _time
 from dataclasses import dataclass
 from typing import Protocol
 
-from fastapi import APIRouter, Depends
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
 
 from .auth import get_current_user
 from .config import settings
+from .db import get_db
 from .llm import _get_client, clean_output
-from .models import User
+from .models import ChatMessage, User
+from .web import render
 
 log = logging.getLogger("pantry.chat")
 router = APIRouter()
 
 MAX_TURNS = 12          # recent messages sent to the model
+HISTORY_LIMIT = 100     # messages shown in the conversation
 MAX_CHARS = 1000        # per message
 MAX_REPLY_TOKENS = 160   # keeps answers short and the CPU model fast
 
@@ -135,13 +147,8 @@ def match_help(question: str, user: User) -> tuple[str, str] | None:
     return None
 
 
-class ChatMessage(BaseModel):
-    role: str
-    content: str
-
-
-class ChatRequest(BaseModel):
-    messages: list[ChatMessage]
+class ChatIn(BaseModel):
+    message: str
 
 
 @dataclass
@@ -206,35 +213,78 @@ def get_chat_backend() -> ChatBackend:
     return vllm_chat
 
 
-def clean_messages(raw: list[ChatMessage]) -> tuple[list[dict], str | None]:
-    """Keep only user/assistant turns (the system prompt is the server's,
-    never the browser's), trim to the recent turns, and enforce limits."""
-    msgs = [{"role": m.role, "content": m.content.strip()} for m in raw if m.role in ("user", "assistant")]
-    msgs = [m for m in msgs if m["content"]][-MAX_TURNS:]
-    if not msgs or msgs[-1]["role"] != "user":
-        return msgs, "Type a message first."
-    if any(len(m["content"]) > MAX_CHARS for m in msgs):
-        return msgs, f"Messages can be at most {MAX_CHARS} characters."
-    return msgs, None
+def _history(db: Session, user: User, limit: int = HISTORY_LIMIT) -> list[ChatMessage]:
+    rows = db.scalars(
+        select(ChatMessage).where(ChatMessage.owner_id == user.id)
+        .order_by(ChatMessage.id.desc()).limit(limit)
+    ).all()
+    return list(reversed(rows))
+
+
+def _as_json(rows: list[ChatMessage]) -> list[dict]:
+    return [
+        {"role": m.role, "content": m.content, "source": m.source, "model": m.model, "latency_ms": m.latency_ms}
+        for m in rows
+    ]
+
+
+@router.get("/chat")
+def chat_page(request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return render(request, "chat.html", user=user, active="chat", history=_as_json(_history(db, user)))
+
+
+@router.get("/chat/history")
+def chat_history(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return {"messages": _as_json(_history(db, user))}
 
 
 @router.post("/chat")
 def chat(
-    body: ChatRequest,
-    user: User = Depends(get_current_user),
+    body: ChatIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),     # the session is checked again on every prompt
     backend: ChatBackend = Depends(get_chat_backend),
 ):
-    messages, error = clean_messages(body.messages)
-    if error:
-        return JSONResponse({"error": error}, status_code=400)
-    hit = match_help(messages[-1]["content"], user)
+    text = body.message.strip()
+    if not text:
+        return JSONResponse({"error": "Type a message first."}, status_code=400)
+    if len(text) > MAX_CHARS:
+        return JSONResponse({"error": f"Messages can be at most {MAX_CHARS} characters."}, status_code=400)
+
+    # 1. Store the user's message.
+    db.add(ChatMessage(owner_id=user.id, role="user", content=text))
+    db.commit()
+
+    # 2. Answer: exact help-guide answer, or the model with recent history.
+    hit = match_help(text, user)
     if hit:
         topic, answer = hit
         log.info("chat_guide topic=%s user_id=%s", topic, user.id)
-        return {"reply": answer, "model": "help guide", "latency_ms": 0, "source": "guide"}
-    try:
-        r = backend(messages, build_system_prompt(user))
-    except Exception:  # model down, timeout, etc. Do not leak details.
-        log.exception("vllm_chat failed user_id=%s", user.id)
-        return JSONResponse({"error": "The assistant is not reachable right now. Try again in a minute."}, status_code=502)
-    return {"reply": r.reply or "(no answer)", "model": r.model, "latency_ms": r.latency_ms, "source": "model"}
+        reply = ChatMessage(owner_id=user.id, role="assistant", content=answer, source="guide", model="help guide", latency_ms=0)
+    else:
+        context = [{"role": m.role, "content": m.content} for m in _history(db, user, MAX_TURNS)]
+        try:
+            r = backend(context, build_system_prompt(user))
+        except Exception:  # model down, timeout, etc. Do not leak details.
+            log.exception("vllm_chat failed user_id=%s", user.id)
+            return JSONResponse(
+                {"error": "The assistant is not reachable right now. Try again in a minute.",
+                 "messages": _as_json(_history(db, user))},
+                status_code=502,
+            )
+        reply = ChatMessage(owner_id=user.id, role="assistant", content=r.reply or "(no answer)",
+                            source="model", model=r.model, latency_ms=r.latency_ms)
+
+    # 3. Store the response, 4. return the updated conversation.
+    db.add(reply)
+    db.commit()
+    return {"messages": _as_json(_history(db, user))}
+
+
+@router.post("/chat/clear")
+def chat_clear(request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    db.execute(delete(ChatMessage).where(ChatMessage.owner_id == user.id))
+    db.commit()
+    if "application/json" in request.headers.get("accept", ""):
+        return {"messages": []}
+    return RedirectResponse("/chat", status_code=303)
