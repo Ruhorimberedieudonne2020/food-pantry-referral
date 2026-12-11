@@ -1,13 +1,14 @@
 """Referral flow: form -> SQL filter -> vLLM draft -> volunteer checks ->
-Save or Discard. Every route requires a valid session, and every sheet is
-looked up by (id, owner_id) so one user can never open another's sheet."""
+Save or Discard, plus the saved-sheets list. Every route requires a valid
+session, and every sheet is looked up by (id, owner_id) so one user can
+never open another's sheet."""
 
 import logging
 from datetime import time
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .auth import get_current_user
@@ -27,19 +28,13 @@ def get_generator() -> SheetGenerator:
 
 
 def _form_page(request: Request, db: Session, user: User, status_code: int = 200, **ctx):
-    saved = db.scalars(
-        select(Sheet)
-        .where(Sheet.owner_id == user.id, Sheet.status == STATUS_SAVED)
-        .order_by(Sheet.saved_at.desc())
-    ).all()
     return render(
         request,
         "referrals.html",
         user=user,
+        active="new",
         neighborhoods=neighborhoods(db),
         weekdays=WEEKDAYS,
-        saved=saved,
-        fmt_time=fmt_time,
         status_code=status_code,
         **ctx,
     )
@@ -56,7 +51,7 @@ def _own_sheet(db: Session, sheet_id: int, user: User) -> Sheet:
 
 @router.get("/referrals")
 def referrals_page(request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    return _form_page(request, db, user, notice=request.query_params.get("notice"))
+    return _form_page(request, db, user)
 
 
 @router.post("/referrals")
@@ -84,7 +79,7 @@ def create_referral(
     rows = find_matches(db, neighborhood, weekday, start, end)
     if not rows:
         return _form_page(
-            request, db, user, form=form,
+            request, db, user, form=form, no_match=True,
             error=f"No pantry in {neighborhood} is open on {WEEKDAYS[weekday]} between "
                   f"{fmt_time(start)} and {fmt_time(end)}. No request was sent to the model.",
         )
@@ -117,19 +112,43 @@ def create_referral(
     return RedirectResponse(f"/sheets/{sheet.id}", status_code=303)
 
 
+@router.get("/sheets")
+def list_sheets(
+    request: Request,
+    q: str = "",
+    neighborhood: str = "",
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    stmt = select(Sheet).where(Sheet.owner_id == user.id, Sheet.status == STATUS_SAVED)
+    if neighborhood:
+        stmt = stmt.where(Sheet.neighborhood == neighborhood)
+    if q.strip():
+        stmt = stmt.where(func.lower(Sheet.content).contains(q.strip().lower()))
+    sheets = db.scalars(stmt.order_by(Sheet.saved_at.desc())).all()
+    total = db.scalar(
+        select(func.count()).select_from(Sheet).where(Sheet.owner_id == user.id, Sheet.status == STATUS_SAVED)
+    )
+    return render(
+        request, "sheets.html", user=user, active="sheets", sheets=sheets, total=total,
+        neighborhoods=neighborhoods(db), f={"q": q, "neighborhood": neighborhood},
+    )
+
+
 @router.get("/sheets/{sheet_id}")
 def view_sheet(sheet_id: int, request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     sheet = _own_sheet(db, sheet_id, user)
     rows = get_by_ids(db, sheet.pantry_id_list)
+    checks = check_sheet(sheet.content, rows)
     return render(
         request,
         "sheet.html",
         user=user,
+        active="sheets" if sheet.status == STATUS_SAVED else "new",
         sheet=sheet,
         rows=rows,
-        checks=check_sheet(sheet.content, rows),
-        fmt_time=fmt_time,
-        notice=request.query_params.get("notice"),
+        checks=checks,
+        problems=sum(1 for c in checks if not c["ok"]),
     )
 
 
@@ -140,12 +159,20 @@ def save_sheet(sheet_id: int, db: Session = Depends(get_db), user: User = Depend
         sheet.status = STATUS_SAVED
         sheet.saved_at = utcnow()
         db.commit()
-    return RedirectResponse(f"/sheets/{sheet.id}?notice=Saved", status_code=303)
+    return RedirectResponse(f"/sheets/{sheet.id}?msg=saved", status_code=303)
 
 
 @router.post("/sheets/{sheet_id}/discard")
 def discard_sheet(sheet_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     sheet = _own_sheet(db, sheet_id, user)
+    was_saved = sheet.status == STATUS_SAVED
     db.delete(sheet)
     db.commit()
-    return RedirectResponse("/referrals?notice=Sheet+discarded", status_code=303)
+    if was_saved:
+        return RedirectResponse("/sheets?msg=deleted-sheet", status_code=303)
+    return RedirectResponse("/referrals?msg=discarded", status_code=303)
+
+
+@router.post("/sheets/{sheet_id}/delete")
+def delete_sheet(sheet_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return discard_sheet(sheet_id, db, user)

@@ -1,5 +1,6 @@
-"""Sign-in and logout. There is no registration page: accounts are created
-by the one-time CLI command (first admin) or by an admin."""
+"""Sign-in, logout, and the signed-in user's own account page (change
+password). There is no registration page: accounts are created by the
+one-time CLI command (first admin) or by an admin."""
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
@@ -10,14 +11,17 @@ from .auth import (
     SESSION_COOKIE,
     clear_session_cookie,
     create_session,
+    get_current_session,
     get_current_user,
     get_optional_user,
     revoke_session,
+    revoke_user_sessions,
     set_session_cookie,
 )
+from .cli import MIN_PASSWORD, validate_password
 from .db import get_db
-from .models import User
-from .security import verify_password
+from .models import AuthSession, User
+from .security import hash_password, verify_password
 from .web import render
 
 router = APIRouter()
@@ -27,13 +31,13 @@ LOGIN_FAILED = "Invalid username or password."
 
 @router.get("/")
 def home(user: User | None = Depends(get_optional_user)):
-    return RedirectResponse("/referrals" if user else "/login", status_code=303)
+    return RedirectResponse("/dashboard" if user else "/login", status_code=303)
 
 
 @router.get("/login")
 def login_page(request: Request, user: User | None = Depends(get_optional_user)):
     if user:
-        return RedirectResponse("/referrals", status_code=303)
+        return RedirectResponse("/dashboard", status_code=303)
     return render(request, "login.html")
 
 
@@ -51,7 +55,7 @@ def login(
         return render(request, "login.html", error=LOGIN_FAILED, username=username, status_code=401)
 
     token = create_session(db, account)
-    response = RedirectResponse("/referrals", status_code=303)
+    response = RedirectResponse("/dashboard", status_code=303)
     set_session_cookie(response, token)
     return response
 
@@ -59,6 +63,43 @@ def login(
 @router.post("/logout")
 def logout(request: Request, db: Session = Depends(get_db), _user: User = Depends(get_current_user)):
     revoke_session(db, request.cookies.get(SESSION_COOKIE))
-    response = RedirectResponse("/login", status_code=303)
+    response = RedirectResponse("/login?msg=signed-out", status_code=303)
     clear_session_cookie(response)
     return response
+
+
+@router.get("/account")
+def account_page(request: Request, user: User = Depends(get_current_user)):
+    return render(request, "account.html", user=user, active="account", min_password=MIN_PASSWORD)
+
+
+@router.post("/account/password")
+def change_password(
+    request: Request,
+    current_password: str = Form(""),
+    new_password: str = Form(""),
+    confirm: str = Form(""),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    session_row: AuthSession | None = Depends(get_current_session),
+):
+    def fail(message: str):
+        return render(
+            request, "account.html", user=user, active="account",
+            min_password=MIN_PASSWORD, error=message, status_code=400,
+        )
+
+    if not verify_password(current_password, user.password_hash):
+        return fail("Your current password is not correct.")
+    error = validate_password(new_password, confirm)
+    if error:
+        return fail(error)
+    if verify_password(new_password, user.password_hash):
+        return fail("Choose a password that is different from your current one.")
+
+    user.password_hash = hash_password(new_password)
+    # Anyone who had this account open elsewhere is signed out; this
+    # browser stays signed in.
+    revoke_user_sessions(db, user.id, keep_session_id=session_row.id if session_row else None)
+    db.commit()
+    return RedirectResponse("/account?msg=password-changed", status_code=303)

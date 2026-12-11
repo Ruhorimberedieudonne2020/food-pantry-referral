@@ -1,0 +1,131 @@
+"""Tests for the account and browsing features added after deployment:
+change password, admin password reset, password rules, saved-sheet
+delete and search, dashboard, directory, and styled error pages."""
+
+import re
+
+from sqlalchemy import func, select
+
+from pantry import db as dbmod
+from pantry.models import AuthSession, Sheet, User
+
+from .conftest import ADMIN, VOLUNTEER, login
+
+HOPE = {"neighborhood": "Hope Street", "weekday": "1", "window_start": "17:00", "window_end": "23:59"}
+
+
+def _uid(name):
+    with dbmod.SessionLocal() as s:
+        return s.scalar(select(User.id).where(User.username == name))
+
+
+def _save(client) -> int:
+    r = client.post("/referrals", data=HOPE)
+    sid = int(re.search(r"/sheets/(\d+)", r.headers["location"]).group(1))
+    client.post(f"/sheets/{sid}/save")
+    return sid
+
+
+# --- change own password -------------------------------------------------------
+
+def test_change_password_keeps_this_session_and_signs_out_others(volunteer, make_client):
+    other_browser = make_client()
+    login(other_browser, *VOLUNTEER)
+
+    r = volunteer.post("/account/password", data={"current_password": VOLUNTEER[1], "new_password": "brand-new-pass", "confirm": "brand-new-pass"})
+    assert r.status_code == 303 and r.headers["location"] == "/account?msg=password-changed"
+
+    assert volunteer.get("/dashboard").status_code == 200            # this browser stays in
+    assert other_browser.get("/dashboard").headers["location"] == "/login"  # other one is out
+    fresh = make_client()
+    assert login(fresh, *VOLUNTEER).status_code == 401               # old password fails
+    assert login(fresh, VOLUNTEER[0], "brand-new-pass").status_code == 303
+
+
+def test_change_password_rejects_wrong_current_short_mismatch_and_same(volunteer):
+    cases = [
+        ({"current_password": "wrong-pass", "new_password": "brand-new-pass", "confirm": "brand-new-pass"}, "not correct"),
+        ({"current_password": VOLUNTEER[1], "new_password": "short", "confirm": "short"}, "at least 8"),
+        ({"current_password": VOLUNTEER[1], "new_password": "brand-new-pass", "confirm": "different-pass"}, "do not match"),
+        ({"current_password": VOLUNTEER[1], "new_password": VOLUNTEER[1], "confirm": VOLUNTEER[1]}, "different from your current"),
+    ]
+    for data, message in cases:
+        r = volunteer.post("/account/password", data=data)
+        assert r.status_code == 400 and message in r.text
+    assert login(volunteer, *VOLUNTEER).status_code == 303  # password unchanged
+
+
+def test_change_password_requires_sign_in(make_client):
+    c = make_client()
+    r = c.post("/account/password", data={"current_password": "x", "new_password": "brand-new-pass", "confirm": "brand-new-pass"})
+    assert r.status_code == 401
+
+
+# --- admin password reset ------------------------------------------------------
+
+def test_admin_reset_signs_volunteer_out_and_sets_new_password(admin, volunteer, make_client):
+    r = admin.post(f"/admin/users/{_uid(VOLUNTEER[0])}/password", data={"password": "reset-by-admin", "confirm": "reset-by-admin"})
+    assert r.status_code == 303 and "password-reset" in r.headers["location"]
+    assert volunteer.get("/dashboard").headers["location"] == "/login"
+    c = make_client()
+    assert login(c, *VOLUNTEER).status_code == 401
+    assert login(c, VOLUNTEER[0], "reset-by-admin").status_code == 303
+
+
+def test_volunteer_cannot_reset_passwords(volunteer):
+    r = volunteer.post(f"/admin/users/{_uid(ADMIN[0])}/password", data={"password": "taken-over-1", "confirm": "taken-over-1"})
+    assert r.status_code == 403
+    assert login(volunteer, *ADMIN).status_code == 303  # admin password unchanged
+
+
+def test_admin_cannot_reset_or_delete_admin_from_web(admin):
+    aid = _uid(ADMIN[0])
+    assert admin.post(f"/admin/users/{aid}/password", data={"password": "new-admin-pw", "confirm": "new-admin-pw"}).status_code == 400
+    assert admin.post(f"/admin/users/{aid}/delete").status_code == 400
+
+
+def test_new_accounts_need_8_char_password_and_no_spaces(admin):
+    r = admin.post("/admin/users", data={"username": "shorty", "password": "abc", "confirm": "abc"})
+    assert r.status_code == 400 and "at least 8" in r.text
+    r = admin.post("/admin/users", data={"username": "two words", "password": "long-enough-1", "confirm": "long-enough-1"})
+    assert r.status_code == 400 and "spaces" in r.text
+
+
+def test_accounts_page_shows_sheet_count_and_last_sign_in(admin, volunteer):
+    _save(volunteer)
+    page = admin.get("/admin/users").text
+    assert VOLUNTEER[0] in page and "Never" not in page.split(VOLUNTEER[0], 1)[1].split("</tr>", 1)[0]
+
+
+# --- saved sheets, dashboard, directory ---------------------------------------
+
+def test_delete_saved_sheet_and_search(volunteer):
+    sid = _save(volunteer)
+    assert f"/sheets/{sid}" in volunteer.get("/sheets?q=cupboard").text
+    assert f"/sheets/{sid}" not in volunteer.get("/sheets?q=nothing-matches").text
+    r = volunteer.post(f"/sheets/{sid}/delete")
+    assert r.status_code == 303 and "deleted-sheet" in r.headers["location"]
+    with dbmod.SessionLocal() as s:
+        assert s.get(Sheet, sid) is None
+
+
+def test_dashboard_and_directory_render_for_signed_in_users(volunteer, make_client):
+    page = volunteer.get("/dashboard")
+    assert page.status_code == 200 and "Welcome back" in page.text
+    d = volunteer.get("/directory?neighborhood=West+End&weekday=5")
+    assert d.status_code == 200 and "West End Food Shelf" in d.text and "Hope Street Cupboard" not in d.text
+    anon = make_client()
+    assert anon.get("/directory").headers["location"] == "/login"
+    assert anon.get("/dashboard").headers["location"] == "/login"
+
+
+def test_flash_messages_use_codes_not_free_text(volunteer):
+    page = volunteer.get("/dashboard?msg=<script>alert(1)</script>")
+    assert "<script>alert(1)</script>" not in page.text
+
+
+def test_error_pages_are_styled(volunteer, make_client):
+    assert "403 Forbidden" in volunteer.get("/admin/users").text
+    r = volunteer.get("/sheets/99999")
+    assert r.status_code == 404 and "Not found" in r.text
+    assert "Sign-in required" in make_client().post("/referrals", data=HOPE).text

@@ -1,16 +1,46 @@
-"""Shared template setup."""
+"""Shared template setup and flash messages.
+
+Redirects carry a short message code (?msg=saved) instead of free text, so
+a link cannot make the page display arbitrary words."""
 
 from pathlib import Path
 
 from fastapi import Request
 from fastapi.templating import Jinja2Templates
 
+from .config import settings
+from .directory import fmt_time
 from .models import User
 
 templates = Jinja2Templates(directory=str(Path(__file__).with_name("templates")))
+templates.env.globals["fmt_time"] = fmt_time
+templates.env.globals["session_hours"] = settings.session_hours
+
+MESSAGES = {
+    "saved": ("success", "Sheet saved. You can find it under Saved sheets."),
+    "discarded": ("info", "Draft discarded. Nothing was saved."),
+    "deleted-sheet": ("info", "Saved sheet deleted."),
+    "password-changed": ("success", "Password changed. Your other signed-in sessions were signed out."),
+    "user-created": ("success", "Volunteer account created. Share the username and password with them in person."),
+    "user-deleted": ("info", "Account deleted, along with its saved sheets and sessions."),
+    "password-reset": ("success", "Password reset. The volunteer was signed out everywhere."),
+    "signed-out": ("info", "You have been signed out."),
+}
 
 
-def render(request: Request, name: str, user: User | None = None, status_code: int = 200, **ctx):
+def flash_from(request: Request) -> tuple[str, str] | None:
+    return MESSAGES.get(request.query_params.get("msg", ""))
+
+
+def render(
+    request: Request,
+    name: str,
+    user: User | None = None,
+    status_code: int = 200,
+    active: str = "",
+    **ctx,
+):
+    ctx.setdefault("flash", flash_from(request))
     return templates.TemplateResponse(
-        request, name, {"user": user, **ctx}, status_code=status_code
+        request, name, {"user": user, "active": active, **ctx}, status_code=status_code
     )

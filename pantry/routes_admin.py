@@ -4,14 +4,14 @@ or written, whatever the browser shows."""
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .auth import require_admin
-from .cli import validate_new_account
+from .auth import require_admin, revoke_user_sessions
+from .cli import MIN_PASSWORD, validate_new_account, validate_password
 from .db import get_db
-from .models import ROLE_USER, User
+from .models import ROLE_USER, STATUS_SAVED, AuthSession, Sheet, User
 from .security import hash_password
 from .web import render
 
@@ -22,12 +22,24 @@ CREATE_FAILED = "The account could not be created. Try a different username."
 
 def _users_page(request: Request, db: Session, admin: User, status_code: int = 200, **ctx):
     users = db.scalars(select(User).order_by(User.role, User.username)).all()
-    return render(request, "admin_users.html", user=admin, users=users, status_code=status_code, **ctx)
+    sheet_counts = dict(
+        db.execute(
+            select(Sheet.owner_id, func.count()).where(Sheet.status == STATUS_SAVED).group_by(Sheet.owner_id)
+        ).all()
+    )
+    last_sign_in = dict(
+        db.execute(select(AuthSession.user_id, func.max(AuthSession.created_at)).group_by(AuthSession.user_id)).all()
+    )
+    return render(
+        request, "admin_users.html", user=admin, active="accounts", users=users,
+        sheet_counts=sheet_counts, last_sign_in=last_sign_in, min_password=MIN_PASSWORD,
+        status_code=status_code, **ctx,
+    )
 
 
 @router.get("/users")
 def list_users(request: Request, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
-    return _users_page(request, db, admin, notice=request.query_params.get("notice"))
+    return _users_page(request, db, admin)
 
 
 @router.post("/users")
@@ -41,7 +53,7 @@ def create_user(
 ):
     username, error = validate_new_account(username, password, confirm)
     if error:
-        return _users_page(request, db, admin, error=error, status_code=400)
+        return _users_page(request, db, admin, error=error, new_username=username, status_code=400)
 
     # The admin page only creates regular accounts; the single admin is
     # created by the one-time CLI command.
@@ -53,7 +65,17 @@ def create_user(
         # Do not describe the existing record.
         return _users_page(request, db, admin, error=CREATE_FAILED, status_code=400)
 
-    return RedirectResponse(f"/admin/users?notice=Created+account+{username}", status_code=303)
+    return RedirectResponse("/admin/users?msg=user-created", status_code=303)
+
+
+def _regular_user_or_error(request, db, admin, user_id):
+    target = db.get(User, user_id)
+    if target is None or target.role != ROLE_USER:
+        # Admin accounts cannot be changed from the web page (including yourself).
+        return None, _users_page(
+            request, db, admin, error="Only volunteer accounts can be changed here.", status_code=400
+        )
+    return target, None
 
 
 @router.post("/users/{user_id}/delete")
@@ -63,12 +85,31 @@ def delete_user(
     db: Session = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
-    target = db.get(User, user_id)
-    if target is None or target.role != ROLE_USER:
-        # Admins cannot be deleted from the web page (including yourself).
-        return _users_page(request, db, admin, error="Only regular accounts can be deleted.", status_code=400)
-
-    name = target.username
+    target, error_page = _regular_user_or_error(request, db, admin, user_id)
+    if error_page:
+        return error_page
     db.delete(target)  # cascades to the user's sessions and sheets
     db.commit()
-    return RedirectResponse(f"/admin/users?notice=Deleted+account+{name}", status_code=303)
+    return RedirectResponse("/admin/users?msg=user-deleted", status_code=303)
+
+
+@router.post("/users/{user_id}/password")
+def reset_password(
+    user_id: int,
+    request: Request,
+    password: str = Form(""),
+    confirm: str = Form(""),
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    target, error_page = _regular_user_or_error(request, db, admin, user_id)
+    if error_page:
+        return error_page
+    error = validate_password(password, confirm)
+    if error:
+        return _users_page(request, db, admin, error=f"{target.username}: {error}", reset_open=target.id, status_code=400)
+
+    target.password_hash = hash_password(password)
+    revoke_user_sessions(db, target.id)  # signed out everywhere
+    db.commit()
+    return RedirectResponse("/admin/users?msg=password-reset", status_code=303)

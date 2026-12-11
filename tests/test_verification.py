@@ -41,13 +41,13 @@ def test_create_admin_command_creates_hashed_admin(fresh_db, monkeypatch, capsys
         s.query(User).delete()
         s.commit()
     monkeypatch.setattr(builtins, "input", lambda _p: "  root  ")
-    answers = iter(["pw-123", "pw-123"])
+    answers = iter(["pw-12345", "pw-12345"])
     monkeypatch.setattr(getpass, "getpass", lambda _p: next(answers))
     assert cli.cmd_create_admin() == 0
     with dbmod.SessionLocal() as s:
         u = s.scalar(select(User).where(User.username == "root"))
     assert u.role == ROLE_ADMIN
-    assert u.password_hash.startswith("$argon2") and "pw-123" not in u.password_hash
+    assert u.password_hash.startswith("$argon2") and "pw-12345" not in u.password_hash
 
 
 def test_regular_user_cannot_create_or_delete_accounts(volunteer):
@@ -62,7 +62,7 @@ def test_regular_user_cannot_create_or_delete_accounts(volunteer):
 
 
 def test_duplicate_username_is_rejected_without_details(admin, volunteer):
-    r = admin.post("/admin/users", data={"username": VOLUNTEER[0], "password": "x", "confirm": "x"})
+    r = admin.post("/admin/users", data={"username": VOLUNTEER[0], "password": "long-enough-1", "confirm": "long-enough-1"})
     assert r.status_code == 400
     assert "could not be created" in r.text
 
@@ -153,16 +153,17 @@ def test_saved_sheet_survives_restart_and_new_login(volunteer, make_client):
     dbmod.engine.dispose()
     c = make_client()
     assert login(c, *VOLUNTEER).status_code == 303
-    assert f"/sheets/{sheet_id}" in c.get("/referrals").text
+    assert f"/sheets/{sheet_id}" in c.get("/sheets").text
+    assert f"/sheets/{sheet_id}" in c.get("/dashboard").text
     page = c.get(f"/sheets/{sheet_id}")
     assert page.status_code == 200 and "Hope Street Cupboard" in page.text and "Saved" in page.text
 
 
 def test_other_user_cannot_open_sheet(volunteer, admin, make_client):
     sheet_id = _generate_and_save(volunteer)
-    admin.post("/admin/users", data={"username": "vol2", "password": "p2", "confirm": "p2"})
+    admin.post("/admin/users", data={"username": "vol2", "password": "vol2-pass", "confirm": "vol2-pass"})
     other = make_client()
-    login(other, "vol2", "p2")
+    login(other, "vol2", "vol2-pass")
     assert other.get(f"/sheets/{sheet_id}").status_code == 404
     assert other.post(f"/sheets/{sheet_id}/discard").status_code == 404
     with dbmod.SessionLocal() as s:

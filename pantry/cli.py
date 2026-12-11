@@ -21,6 +21,16 @@ from .security import hash_password
 
 SEED_FILE = Path(__file__).with_name("seed_directory.json")
 MAX_USERNAME = 64
+MIN_PASSWORD = 8
+
+
+def validate_password(password: str, confirm: str) -> str | None:
+    """Shared rule for new accounts, password changes, and admin resets."""
+    if len(password) < MIN_PASSWORD:
+        return f"Password must be at least {MIN_PASSWORD} characters."
+    if password != confirm:
+        return "The two passwords do not match."
+    return None
 
 
 def validate_new_account(username: str, password: str, confirm: str) -> tuple[str, str | None]:
@@ -30,11 +40,9 @@ def validate_new_account(username: str, password: str, confirm: str) -> tuple[st
         return username, "Username cannot be empty."
     if len(username) > MAX_USERNAME:
         return username, f"Username must be at most {MAX_USERNAME} characters."
-    if not password:
-        return username, "Password cannot be empty."
-    if password != confirm:
-        return username, "The two passwords do not match."
-    return username, None
+    if any(c.isspace() for c in username):
+        return username, "Username cannot contain spaces."
+    return username, validate_password(password, confirm)
 
 
 def cmd_init_db() -> int:

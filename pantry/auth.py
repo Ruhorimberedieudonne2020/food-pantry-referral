@@ -65,6 +65,21 @@ def revoke_session(db: Session, token: str | None) -> None:
         db.commit()
 
 
+def revoke_user_sessions(db: Session, user_id: int, keep_session_id: int | None = None) -> int:
+    """Sign a user out everywhere (optionally keeping the current session).
+    Used after a password change or an admin password reset."""
+    rows = db.scalars(
+        select(AuthSession).where(AuthSession.user_id == user_id, AuthSession.revoked_at.is_(None))
+    ).all()
+    now = utcnow()
+    count = 0
+    for row in rows:
+        if row.id != keep_session_id:
+            row.revoked_at = now
+            count += 1
+    return count
+
+
 def set_session_cookie(response: Response, token: str) -> None:
     response.set_cookie(
         SESSION_COOKIE,
@@ -81,8 +96,11 @@ def clear_session_cookie(response: Response) -> None:
     response.delete_cookie(SESSION_COOKIE, path="/")
 
 
-def get_optional_user(request: Request, db: Session = Depends(get_db)) -> User | None:
-    row = load_session(db, request.cookies.get(SESSION_COOKIE))
+def get_current_session(request: Request, db: Session = Depends(get_db)) -> AuthSession | None:
+    return load_session(db, request.cookies.get(SESSION_COOKIE))
+
+
+def get_optional_user(row: AuthSession | None = Depends(get_current_session)) -> User | None:
     return row.user if row else None
 
 
