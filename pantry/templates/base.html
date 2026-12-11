@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Food Pantry Referral Guide{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">Food Pantry Referral Guide</a>
+    {% if user %}
+    <nav>
+      <a href="/referrals">Referrals</a>
+      {% if user.is_admin %}<a href="/admin/users">Accounts</a>{% endif %}
+      <span class="who">{{ user.username }}{% if user.is_admin %} · admin{% endif %}</span>
+      <form method="post" action="/logout" class="inline">
+        <button type="submit" class="link">Log out</button>
+      </form>
+    </nav>
+    {% endif %}
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
