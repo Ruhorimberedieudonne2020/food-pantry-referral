@@ -1,0 +1,98 @@
+[
+  {
+    "name": "Hope Street Cupboard",
+    "neighborhood": "Hope Street",
+    "address": "120 Hope Street",
+    "weekday": "Tuesday",
+    "opens_at": "17:30",
+    "closes_at": "19:30",
+    "phone": "555-0142",
+    "what_to_bring": "Bring a photo ID",
+    "pickup_note": "Use the side door and ask for the cupboard line",
+    "last_verified": "2026-11-18"
+  },
+  {
+    "name": "Grace Hall Pantry",
+    "neighborhood": "Hope Street",
+    "address": "48 Hope Street (Grace Hall basement)",
+    "weekday": "Tuesday",
+    "opens_at": "18:00",
+    "closes_at": "20:00",
+    "phone": "555-0163",
+    "what_to_bring": "No ID needed; bring your own bags",
+    "pickup_note": "Enter from the parking lot",
+    "last_verified": "2026-11-18"
+  },
+  {
+    "name": "Hope Street Morning Table",
+    "neighborhood": "Hope Street",
+    "address": "200 Hope Street",
+    "weekday": "Tuesday",
+    "opens_at": "09:00",
+    "closes_at": "11:00",
+    "phone": "555-0151",
+    "what_to_bring": "Bring proof of address",
+    "pickup_note": "Line forms at the front steps",
+    "last_verified": "2026-11-18"
+  },
+  {
+    "name": "River Market Pantry",
+    "neighborhood": "Hope Street",
+    "address": "15 River Market Lane",
+    "weekday": "Wednesday",
+    "opens_at": "10:00",
+    "closes_at": "13:00",
+    "phone": "555-0177",
+    "what_to_bring": "No ID needed",
+    "pickup_note": "Check in at the blue tent",
+    "last_verified": "2026-11-18"
+  },
+  {
+    "name": "West End Food Shelf",
+    "neighborhood": "West End",
+    "address": "9 Linden Avenue",
+    "weekday": "Tuesday",
+    "opens_at": "16:00",
+    "closes_at": "18:00",
+    "phone": "555-0190",
+    "what_to_bring": "Bring a photo ID",
+    "pickup_note": "Ring the bell at the rear entrance",
+    "last_verified": "2026-11-18"
+  },
+  {
+    "name": "West End Food Shelf",
+    "neighborhood": "West End",
+    "address": "9 Linden Avenue",
+    "weekday": "Saturday",
+    "opens_at": "10:00",
+    "closes_at": "12:00",
+    "phone": "555-0190",
+    "what_to_bring": "Bring a photo ID",
+    "pickup_note": "Ring the bell at the rear entrance",
+    "last_verified": "2026-11-18"
+  },
+  {
+    "name": "Northside Community Kitchen",
+    "neighborhood": "Northside",
+    "address": "310 Maple Road",
+    "weekday": "Thursday",
+    "opens_at": "12:00",
+    "closes_at": "15:00",
+    "phone": "555-0118",
+    "what_to_bring": "No ID needed",
+    "pickup_note": "Enter through the community center lobby",
+    "last_verified": "2026-11-18"
+  },
+  {
+    "name": "Northside Community Kitchen",
+    "neighborhood": "Northside",
+    "address": "310 Maple Road",
+    "weekday": "Monday",
+    "opens_at": "17:00",
+    "closes_at": "19:00",
+    "phone": "555-0118",
+    "what_to_bring": "No ID needed",
+    "pickup_note": "Enter through the community center lobby",
+    "last_verified": "2026-11-18"
+  }
+]
