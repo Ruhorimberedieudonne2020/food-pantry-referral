@@ -78,11 +78,5 @@
       </tbody>
     </table>
   </div>
-  <div class="meta-row">
-    <span>{{ icon('cpu', 'icon icon-sm') }} {{ sheet.model }}</span>
-    <span>{{ icon('clock', 'icon icon-sm') }} {{ '%.1f' % (sheet.latency_ms / 1000) }} s</span>
-    {% if sheet.completion_tokens %}<span>{{ sheet.prompt_tokens }} prompt + {{ sheet.completion_tokens }} completion tokens</span>{% endif %}
-    <span>Directory verified {{ rows[0].last_verified.strftime('%B %-d, %Y') if rows else 'unknown' }}</span>
-  </div>
 </section>
 {% endblock %}

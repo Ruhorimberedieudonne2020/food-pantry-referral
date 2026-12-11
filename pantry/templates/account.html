@@ -126,7 +126,6 @@
         <div><dt>Role</dt><dd>{{ 'Administrator' if user.is_admin else 'Volunteer' }}</dd></div>
         <div><dt>Member since</dt><dd>{{ user.created_at.strftime('%B %-d, %Y') }}</dd></div>
         <div><dt>Saved sheets</dt><dd><a href="/sheets">{{ saved_count }}</a></dd></div>
-        <div><dt>Password storage</dt><dd>Argon2 hash only, never plain text</dd></div>
       </dl>
       <p class="muted small settings-note">
         {% if user.is_admin %}
