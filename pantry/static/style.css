@@ -289,3 +289,15 @@ body.auth { background: radial-gradient(1200px 600px at 10% -10%, #dff3e9 0%, tr
   .auth-card { padding: 28px; }
   h1 { font-size: 1.4rem; }
 }
+
+/* Accounts page: full-width table, inline create form */
+.card-spaced { margin-bottom: 20px; }
+.form-inline { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 16px; align-items: start; }
+.form-inline .field { margin-bottom: 0; }
+.form-inline .field-action { padding-top: 26px; }
+@media (max-width: 900px) {
+  .form-inline { grid-template-columns: 1fr; }
+  .form-inline .field-action { padding-top: 0; }
+}
+/* Let the reset-password popover spill out of the accounts table on wide screens */
+@media (min-width: 901px) { .table-wrap-popover { overflow: visible; } }

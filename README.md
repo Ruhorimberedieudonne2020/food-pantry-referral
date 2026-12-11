@@ -96,6 +96,28 @@ All three use AWS free-tier resources. The model server needs 8 GiB of memory, b
 
 The directory is seed data. The prototype does not scrape pantry websites, send email or texts, draw maps, or accept public registration. **The model does not choose which rows match.** The database filter does that, and the model only rewrites each kept row in plain language.
 
+### Interface
+
+Screenshots of the current design are in [docs/screenshots/ui/](docs/screenshots/ui/). They come from a local run of this same code on a throwaway SQLite database. The sheet in screenshot 04 is real output from the private vLLM server on AWS, reached through an SSH tunnel. The AWS deployment checks below have their own screenshots in [docs/screenshots/](docs/screenshots/), taken in the browser before the redesign.
+
+| Volunteer: generated draft with automatic checks | Administrator: accounts |
+|---|---|
+| ![Draft sheet](docs/screenshots/ui/ui-04-generated-sheet-with-checks.png) | ![Accounts](docs/screenshots/ui/ui-02-admin-manage-volunteers.png) |
+
+| # | Screen |
+|---|---|
+| 01 | [Sign-in page](docs/screenshots/ui/ui-01-sign-in.png) |
+| 02, 02b | [Accounts: create a volunteer](docs/screenshots/ui/ui-02-admin-manage-volunteers.png), [reset a volunteer's password](docs/screenshots/ui/ui-02b-admin-reset-password.png) |
+| 03 | [New referral form](docs/screenshots/ui/ui-03-volunteer-new-referral-form.png) |
+| 04, 05 | [Draft sheet with checks](docs/screenshots/ui/ui-04-generated-sheet-with-checks.png), [after Save](docs/screenshots/ui/ui-05-sheet-saved.png) |
+| 06 | [Saved sheets list with search](docs/screenshots/ui/ui-06-my-saved-sheets.png) |
+| 07, 07b | [Volunteer dashboard](docs/screenshots/ui/ui-07-volunteer-dashboard.png), [admin dashboard](docs/screenshots/ui/ui-07b-admin-dashboard.png) |
+| 08 | [Pantry directory](docs/screenshots/ui/ui-08-pantry-directory.png) |
+| 09 | [Volunteer changes their own password](docs/screenshots/ui/ui-09-volunteer-changed-password.png) |
+| 10 | [Volunteer opens the admin page: 403](docs/screenshots/ui/ui-10-volunteer-blocked-from-admin-403.png) |
+| 11 | [Phone layout](docs/screenshots/ui/ui-11-mobile-dashboard.png) |
+| 12 | [No pantry open in the window: no model request is sent](docs/screenshots/ui/ui-12-no-pantry-open-message.png) |
+
 ---
 
 ## Architecture
@@ -314,4 +336,4 @@ INFO pantry.llm vllm_request model=Qwen/Qwen2.5-0.5B-Instruct rows=2 calls=2 lat
 
 - **Claude (Anthropic) via Claude Code** checked the proposal against the assignment requirements. It found a contradiction in the save step, unclear free-tier sizing, an unnamed database, and a thin model role. It then revised the proposal PDF and drafted this README, including the architecture sketch and deployment outline.
 - **Claude Code also wrote the first version of the application code**, working from the assignment and the course lecture on authenticated LLM services. That includes the FastAPI app, server-side sessions, admin-only account management, the directory filter, the vLLM client and draft checks, the test suite, and the deployment files. It ran the tests locally and committed each stage separately. I reviewed the code and am responsible for deploying and testing it on AWS.
-- **Claude Code also ran the AWS deployment** from my machine, after I signed the AWS CLI in and approved each step. It created the security groups, RDS, and both EC2 instances, set up the servers over SSH, and ran the private-endpoint checks, the latency measurement, and the load test. It also found and fixed the deployment bugs recorded in the commit history (the vLLM launch script, and the prompt redesign after testing the real model). I created the admin account myself, so its password was never shared, and I did the browser checks shown in the screenshots.
+- **Claude Code also ran the AWS deployment** from my machine, after I signed the AWS CLI in and approved each step. It created the security groups, RDS, and both EC2 instances, set up the servers over SSH, and ran the private-endpoint checks, the latency measurement, and the load test. It also found and fixed the deployment bugs recorded in the commit history (the vLLM launch script, and the prompt redesign after testing the real model). I created the admin account myself, so its password was never shared, and I did the browser checks shown in the deployment screenshots. Claude Code took the interface screenshots in [docs/screenshots/ui/](docs/screenshots/ui/) with headless Chrome against a local copy, and fixed two layout bugs they revealed on the Accounts page.
