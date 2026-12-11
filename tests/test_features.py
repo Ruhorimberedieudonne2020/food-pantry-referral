@@ -148,17 +148,23 @@ def test_real_directory_loads_and_ten_digit_phones_are_checked(fresh_db):
     understands 10-digit phone numbers: a correct one passes, an invented one fails."""
 
     from pantry import db as dbmod
-    from pantry.cli import seed_directory
+    import json
+
+    from pantry.cli import SEED_FILE, seed_directory
     from pantry.llm import check_sheet
     from pantry.models import Pantry
 
     with dbmod.SessionLocal() as s:
-        assert seed_directory(s) == 23
+        assert seed_directory(s) == len(json.loads(SEED_FILE.read_text()))
         hoods = {p.neighborhood for p in s.query(Pantry)}
-        assert "Northeast DC (CUA campus)" in hoods
+        assert {"Northeast DC (CUA campus)", "Prince George's County, MD", "Arlington, VA", "Fairfax, VA"} <= hoods
         rows = [p for p in s.query(Pantry) if p.name == "Bread for the City Northwest" and p.weekday == 0]
         good = ("Bread for the City Northwest: Monday, 9:00 a.m. to 3:00 p.m., at 1525 7th St NW. "
                 "Call 202-265-2400.")
         assert all(c["ok"] for c in check_sheet(good, rows))
         bad = check_sheet(good + " Or call 202-555-9999.", rows)
         assert any(not c["ok"] and "202-555-9999" in c["text"] for c in bad)
+        afac = [p for p in s.query(Pantry) if p.name.startswith("Arlington Food") and p.weekday == 1]
+        text = ("Arlington Food Assistance Center: Tuesday, 9:00 a.m. to 1:00 p.m., at 2708 S Nelson St, "
+                "Arlington, VA 22206. Call 571-384-1448. Get a referral first by calling 703-228-1300.")
+        assert all(c["ok"] for c in check_sheet(text, afac))   # the referral number comes from the row's own note

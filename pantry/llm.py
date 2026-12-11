@@ -183,7 +183,8 @@ def check_sheet(content: str, rows: list[Pantry]) -> list[dict]:
         )
     else:
         checks.append({"ok": True, "text": f"Entry count matches the {expected} kept pantr{'y' if expected == 1 else 'ies'}"})
-    allowed = {r.phone for r in rows}
+    # Numbers the directory itself gives (the pantry's phone, or one named in its notes) are allowed.
+    allowed = {r.phone for r in rows} | {n for r in rows for n in PHONE_RE.findall(f"{r.what_to_bring} {r.pickup_note}")}
     for phone in sorted(set(PHONE_RE.findall(content)) - allowed):
         checks.append({"ok": False, "text": f"Phone {phone} is not in the kept rows"})
     return checks

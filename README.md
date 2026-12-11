@@ -48,7 +48,7 @@ A volunteer turns a neighborhood and a pickup time into a checked referral sheet
 
 ### Directory data
 
-The directory holds real food pantries that Catholic University students can reach: the campus pantry and four free grocery sites run by two DC nonprofits. Each opening day is one row (23 rows, 5 pantries, 3 areas). The details come from the organizations' own pages where they could be read, and from public food-help listings otherwise. Hours change, so every sheet ends with "call before you go", and the desk should re-check the rows each semester (`python -m pantry.cli seed-directory` reloads [pantry/seed_directory.json](pantry/seed_directory.json)).
+The directory holds real food pantries across the DMV that Catholic University students can reach, because students live in DC, Maryland, and Virginia: the campus pantry, four free grocery sites in DC, two weekly church pantries in Hyattsville, MD (next to Northeast DC), and two large pantries in Northern Virginia. Each opening day is one row (36 rows, 9 pantries, 6 areas). The details come from the organizations' own pages or county pages where they could be read, and from public food-help listings otherwise. Hours change, so every sheet ends with "call before you go", and the desk should re-check the rows each semester (`python -m pantry.cli seed-directory` reloads [pantry/seed_directory.json](pantry/seed_directory.json)).
 
 | Pantry | Address | Hours in the directory | Phone | Source |
 |---|---|---|---|---|
@@ -57,8 +57,12 @@ The directory holds real food pantries that Catholic University students can rea
 | Bread for the City Southeast | 1700 Marion Barry Ave SE | Mon-Thu 9 a.m.-3 p.m. | 202-265-2400 | [breadforthecity.org/food](https://breadforthecity.org/food/) |
 | Martha's Table Market at The Maycroft | 1474 Columbia Road NW | Mon-Fri 11 a.m.-4 p.m. | 202-328-6608 | [marthastable.org/markets](https://marthastable.org/markets/) |
 | Martha's Table Market at The Commons | 2375 Elvans Road SE | Mon-Fri 11 a.m.-4 p.m. | 202-328-6608 | [marthastable.org/markets](https://marthastable.org/markets/) |
+| Ager Road United Methodist Church Pantry | 6301 Ager Rd, Hyattsville, MD 20782 | Thu 9-11 a.m. | 301-422-2131 | [Prince George's County Council food list](https://pgccouncil.us/1167/Food-Distribution-Services) |
+| Church of the Living God Pantry | 1417 Chillum Rd, Hyattsville, MD 20782 | Sat 10 a.m.-12 p.m. | 301-559-8893 ext. 109 | [Prince George's County Council food list](https://pgccouncil.us/1167/Food-Distribution-Services) |
+| Food for Others | 2938 Prosperity Ave, Fairfax, VA 22031 | Mon-Fri 9:30 a.m.-5 p.m. | 703-207-9173 | [foodforothers.org](https://foodforothers.org/) (Northern Virginia residents; emergency food needs a referral) |
+| Arlington Food Assistance Center | 2708 S Nelson St, Arlington, VA 22206 | Mon-Fri 9 a.m.-1 p.m., Sat 9 a.m.-12 p.m. (also Tue/Thu 6-7 p.m.) | 571-384-1448 | [AFAC client policies](https://afac.org/wp-content/uploads/2025/08/AFAC-Client-Policies-English-July-2025.pdf), [211 Virginia](https://search.211virginia.org/search/aa66806d-7c2b-5847-b6e6-218c0e080c82) (Arlington residents with a referral from 703-228-1300) |
 
-The Cardinal Cupboard's semester hours come from a third-party listing because the university page showed only "Closed for the Summer" when checked. Confirm them with Campus Ministry. Pantries that open only on certain weeks of the month (for example, some parish pantries in Brookland) are left out because the directory stores weekly hours. The automated tests use a separate made-up directory ([tests/sample_directory.json](tests/sample_directory.json)), so they don't depend on real listings.
+The Cardinal Cupboard's semester hours come from a third-party listing because the university page showed only "Closed for the Summer" when checked. Confirm them with Campus Ministry. Pantries that open only on certain weeks of the month (for example, some parish pantries in Brookland) are left out because the directory stores weekly hours. Montgomery County and College Park pantries are left out for now: the ones found either work by appointment, gave conflicting hours, or had no listed phone number, and every sheet needs a number to call. The automated tests use a separate made-up directory ([tests/sample_directory.json](tests/sample_directory.json)), so they don't depend on real listings.
 
 ### Cloud resources
 
@@ -219,7 +223,7 @@ Screenshots of the current design are in [docs/screenshots/ui/](docs/screenshots
 | `pantry/chat.py` | Help assistant: `/chat` route, built-in help guide, role-aware system prompt, reply cleanup |
 | `pantry/models.py` | Tables: `users`, `sessions`, `pantries`, `sheets` |
 | `pantry/cli.py` | `init-db`, `seed-directory`, `create-admin` |
-| `pantry/seed_directory.json` | Pantry directory: real DC pantries near CUA, checked Dec 11, 2026 (see [Directory data](#directory-data)) |
+| `pantry/seed_directory.json` | Pantry directory: real DC, Maryland, and Virginia pantries near CUA, checked Dec 11, 2026 (see [Directory data](#directory-data)) |
 | `tests/test_verification.py` | Tests that mirror the assignment's verification steps |
 | `tests/test_features.py` | Tests for password change and reset, password rules, search, delete, dashboard, directory, error pages |
 | `pantry/templates/`, `pantry/static/style.css` | Server-rendered pages and one stylesheet (no external fonts, CDNs, or frameworks) |
