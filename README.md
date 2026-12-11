@@ -84,6 +84,14 @@ All three use AWS free-tier resources. The model server needs 8 GiB of memory, b
 5. **Save** marks the draft as saved. **Discard** deletes it. Only saved sheets appear in the list, including after a restart.
 6. When a sheet is requested by id, the server checks that its owner matches the session user and returns 404 otherwise.
 
+### Features
+
+| For | Feature |
+|---|---|
+| Everyone | Sign in with a username and password; log out from any page; **change your own password** (current password required, 8+ characters; other signed-in browsers are signed out) |
+| Volunteers | **Dashboard** with saved-sheet count and recent sheets · **New referral** with progress indicator · draft sheet beside the directory rows with **automatic checks** · **Save / Discard** · **Saved sheets** with search, neighborhood filter, delete · **Print** a clean sheet to hand over · read-only **Directory** |
+| Administrator | **Accounts** page: create volunteers, **reset a volunteer's password** (signs them out everywhere), delete volunteers (their sheets and sessions go too), see each account's saved sheets and last sign-in. Every admin action is enforced on the server with `require_admin` |
+
 ### Scope
 
 The directory is seed data. The prototype does not scrape pantry websites, send email or texts, draw maps, or accept public registration. **The model does not choose which rows match.** The database filter does that, and the model only rewrites each kept row in plain language.
@@ -132,15 +140,18 @@ The directory is seed data. The prototype does not scrape pantry websites, send 
 |---|---|
 | `pantry/main.py` | FastAPI app, error handling for 401/403, router wiring |
 | `pantry/auth.py` | Server-side sessions (`get_current_user`, `require_admin`) |
-| `pantry/routes_auth.py` | `/login`, `/logout` |
-| `pantry/routes_admin.py` | Admin-only account creation and deletion |
-| `pantry/routes_referrals.py` | Referral form, drafts, save/discard, owner-checked sheets |
+| `pantry/routes_auth.py` | `/login`, `/logout`, `/account` (change own password) |
+| `pantry/routes_pages.py` | `/dashboard`, `/directory` |
+| `pantry/routes_admin.py` | Admin-only account creation, deletion, and password reset |
+| `pantry/routes_referrals.py` | Referral form, drafts, save/discard, saved-sheet list with search, delete, owner-checked sheets |
 | `pantry/directory.py` | SQL filter over the pantry directory |
 | `pantry/llm.py` | vLLM client, prompt, timing log, draft checks |
 | `pantry/models.py` | Tables: `users`, `sessions`, `pantries`, `sheets` |
 | `pantry/cli.py` | `init-db`, `seed-directory`, `create-admin` |
 | `pantry/seed_directory.json` | Sample directory (seed data, not a live directory) |
 | `tests/test_verification.py` | Tests that mirror the assignment's verification steps |
+| `tests/test_features.py` | Tests for password change and reset, password rules, search, delete, dashboard, directory, error pages |
+| `pantry/templates/`, `pantry/static/style.css` | Server-rendered pages and one stylesheet (no external fonts, CDNs, or frameworks) |
 | `deploy/` | systemd unit, Nginx config, app-host setup script, vLLM launch script |
 | `scripts/load_test.py` | Concurrent-request test for the throughput question |
 
@@ -154,7 +165,7 @@ python -m pantry.cli init-db
 python -m pantry.cli seed-directory
 python -m pantry.cli create-admin
 uvicorn pantry.main:app --reload     # open http://127.0.0.1:8000
-python -m pytest -q                  # 14 tests, uses a fake model
+python -m pytest -q                  # 27 tests, uses a fake model
 ```
 
 Generating a sheet locally needs a reachable vLLM server in `VLLM_BASE_URL`. Everything else works without one.
@@ -250,7 +261,7 @@ aws rds delete-db-instance --db-instance-identifier <DB_INSTANCE_ID> --skip-fina
 
 ## Deployment checks
 
-All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). Screenshots are in [docs/screenshots/](docs/screenshots/). Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 15 tests) covers the same steps on SQLite and PostgreSQL.
+All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). Screenshots are in [docs/screenshots/](docs/screenshots/). Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 27 tests) covers the same steps on SQLite and PostgreSQL.
 
 | # | Check | Expected | Result on AWS |
 |---|---|---|---|
