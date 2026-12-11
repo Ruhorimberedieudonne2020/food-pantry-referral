@@ -17,7 +17,8 @@ from .web import render
 
 router = APIRouter(prefix="/admin")
 
-CREATE_FAILED = "The account could not be created. Try a different username."
+def _taken(username: str) -> str:
+    return f"The username '{username}' is already taken. Choose a different one."
 
 
 def _users_page(request: Request, db: Session, admin: User, status_code: int = 200, **ctx):
@@ -62,6 +63,14 @@ def create_user(
             new={"full_name": full_name, "username": username, "contact": contact},
         )
 
+    # Usernames are unique (case-insensitive): check first for a clear
+    # message; the database's unique indexes are the final guarantee.
+    if db.scalar(select(User.id).where(func.lower(User.username) == username)):
+        return _users_page(
+            request, db, admin, error=_taken(username), status_code=400,
+            new={"full_name": full_name, "username": username, "contact": contact},
+        )
+
     # The admin page only creates regular accounts; the single admin is
     # created by the one-time CLI command.
     db.add(User(
@@ -73,7 +82,7 @@ def create_user(
     except IntegrityError:
         db.rollback()
         # Do not describe the existing record.
-        return _users_page(request, db, admin, error=CREATE_FAILED, status_code=400)
+        return _users_page(request, db, admin, error=_taken(username), status_code=400)
 
     return RedirectResponse("/admin/users?msg=user-created", status_code=303)
 

@@ -51,6 +51,7 @@ def init_db(bind: Engine | None = None) -> None:
     bind = bind or engine
     Base.metadata.create_all(bind=bind)
     _add_missing_columns(bind)
+    _ensure_indexes(bind)
 
 
 # Columns added after the first deployment. create_all() makes new tables
@@ -75,3 +76,17 @@ def _add_missing_columns(bind: Engine) -> list[str]:
                     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {sql_type}"))
                     added.append(f"{table}.{name}")
     return added
+
+
+# Usernames must be unique regardless of letter case. The app lowercases them,
+# and this index makes the database itself refuse "Verify1" when "verify1"
+# exists (works on PostgreSQL and SQLite).
+_INDEXES = [
+    "CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_key ON users (lower(username))",
+]
+
+
+def _ensure_indexes(bind: Engine) -> None:
+    with bind.begin() as conn:
+        for sql in _INDEXES:
+            conn.execute(text(sql))

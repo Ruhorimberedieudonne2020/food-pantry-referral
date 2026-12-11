@@ -61,10 +61,21 @@ def test_regular_user_cannot_create_or_delete_accounts(volunteer):
     assert _user_count(ADMIN[0]) == 1
 
 
-def test_duplicate_username_is_rejected_without_details(admin, volunteer):
-    r = admin.post("/admin/users", data={"full_name": "Test Volunteer", "username": VOLUNTEER[0], "password": "long-enough-1", "confirm": "long-enough-1"})
-    assert r.status_code == 400
-    assert "could not be created" in r.text
+def test_duplicate_username_is_rejected_with_a_clear_message(admin, volunteer):
+    for taken in (VOLUNTEER[0], VOLUNTEER[0].upper(), f"  {VOLUNTEER[0]} "):
+        r = admin.post("/admin/users", data={"full_name": "Someone Else", "username": taken, "password": "long-enough-1", "confirm": "long-enough-1"})
+        assert r.status_code == 400 and f"The username &#39;{VOLUNTEER[0]}&#39; is already taken" in r.text
+    with dbmod.SessionLocal() as s:
+        assert s.scalar(select(func.count()).select_from(User).where(func.lower(User.username) == VOLUNTEER[0])) == 1
+
+
+def test_database_refuses_usernames_differing_only_in_case(admin):
+    import pytest
+    from sqlalchemy.exc import IntegrityError
+    with dbmod.SessionLocal() as s:
+        s.add(User(username="ADMIN", password_hash="x", role="user"))      # bypassing the app on purpose
+        with pytest.raises(IntegrityError):
+            s.commit()
 
 
 # --- 2. Sign in, logout, and session required ---------------------------------

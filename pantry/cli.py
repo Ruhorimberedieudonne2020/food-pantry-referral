@@ -124,7 +124,7 @@ def cmd_create_admin() -> int:
         if error:
             print(error)
             return 2
-        if db.scalar(select(User).where(User.username == username)):
+        if db.scalar(select(User).where(func.lower(User.username) == username)):
             print("That username is already taken.")
             return 2
 

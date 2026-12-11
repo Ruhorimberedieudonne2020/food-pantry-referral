@@ -108,7 +108,7 @@ A session ends at whichever comes first: **30 minutes without activity** (`SESSI
 | Lecture flow step | This app |
 |---|---|
 | New user visits a registration page and enters an email and password | **Deliberately not implemented.** The final-project requirements say "no email or self-registration step": the administrator creates accounts (Accounts page), and the one admin is created with `python -m pantry.cli create-admin`. Both validate the input (username without spaces, password of 8+ characters entered twice). |
-| Normalize the email (trim, lowercase) | Usernames are trimmed and **lowercased** when created and when signing in, so `Vol1` and `vol1` are one account. |
+| Normalize the email (trim, lowercase) | Usernames are trimmed and **lowercased** when created and when signing in, so `Vol1` and `vol1` are one account. Each username belongs to one person only: the admin sees *"The username 'x' is already taken"*, and the database enforces it with a unique constraint plus a unique index on `lower(username)`. |
 | Hash the password; store the hash, not the raw password | Argon2 (`argon2-cffi`); only `users.password_hash` is stored. |
 | Returning user signs in; verify against the stored hash | `POST /login` looks up the lowercased username and verifies with Argon2. |
 | On success, create a session and redirect | A random session token is set as an HttpOnly cookie; only its SHA-256 hash is stored in `sessions`. The redirect goes to the Dashboard, which links to the Assistant. |
@@ -223,7 +223,7 @@ python -m pantry.cli init-db
 python -m pantry.cli seed-directory
 python -m pantry.cli create-admin
 uvicorn pantry.main:app --reload     # open http://127.0.0.1:8000
-python -m pytest -q                  # 81 tests, uses a fake model
+python -m pytest -q                  # 82 tests, uses a fake model
 ```
 
 Generating a sheet locally needs a reachable vLLM server in `VLLM_BASE_URL`. Everything else works without one.
@@ -322,7 +322,7 @@ aws rds delete-db-instance --db-instance-identifier <DB_INSTANCE_ID> --skip-fina
 
 ## Deployment checks
 
-All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). Screenshots are in [docs/screenshots/](docs/screenshots/). Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 81 tests) covers the same steps on SQLite and PostgreSQL.
+All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). Screenshots are in [docs/screenshots/](docs/screenshots/). Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 82 tests) covers the same steps on SQLite and PostgreSQL.
 
 | # | Check | Expected | Result on AWS |
 |---|---|---|---|
