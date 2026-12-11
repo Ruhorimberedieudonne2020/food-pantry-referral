@@ -1,0 +1,40 @@
+# --- Secrets: never commit ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.crt
+credentials
+credentials.json
+secrets/
+.aws/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# --- Local databases and logs ---
+*.db
+*.sqlite3
+*.log
+instance/
+
+# --- Model weights and caches (downloaded on the vLLM host, not stored in git) ---
+*.safetensors
+*.bin
+*.gguf
+.cache/
+huggingface/
+
+# --- Editor / OS ---
+.vscode/
+.idea/
+.DS_Store
