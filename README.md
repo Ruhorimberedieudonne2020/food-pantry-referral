@@ -5,7 +5,7 @@ Student: Dieudonne Ruhorimbere
 
 A volunteer turns a neighborhood and a pickup time into a checked referral sheet, written by an open-weight model served privately with vLLM on AWS.
 
-> **Status:** the application, tests, and deployment files are built and pass locally. AWS deployment checks and the measurement are still to be recorded.
+> **Status:** deployed on AWS (us-east-1) and verified on December 11, 2026. All deployment checks passed; results, measurement, and screenshots are below.
 
 ---
 
@@ -36,13 +36,14 @@ A volunteer turns a neighborhood and a pickup time into a checked referral sheet
 
    *(Seed data for the prototype, last verified Nov 18, 2026. Not a live directory.)*
 
-3. **The model writes the sheet.** Only the two kept rows go to the private vLLM server. The model merges them into one plain-language sheet, lists the pantry that opens first at the top, and uses only fields from those rows:
+3. **The model writes the sheet.** Only the two kept rows go to the private vLLM server, one request per pantry, sent at the same time. The model rewrites each pantry's row as a plain-language paragraph. The app adds the count line, the numbering in opening order, and the date line. This is the actual output from the deployed system:
 
-   > **Two pantries near Hope Street are open on Tuesday evening.**
-   > 1. **Hope Street Cupboard** (opens first). Tuesday 5:30-7:30 p.m. at 120 Hope Street. Phone 555-0142. Bring a photo ID. Use the side door and ask for the cupboard line.
-   > 2. **Grace Hall Pantry.** Tuesday 6:00-8:00 p.m. at 48 Hope Street, Grace Hall basement. Phone 555-0163. No ID needed. Bring your own bags and enter from the parking lot.
+   > 2 pantries near Hope Street are open on Tuesday.
    >
-   > Hours last checked November 18, 2026. If you can, call before you go.
+   > 1. Hope Street Cupboard: Tuesday, 5:30 p.m. to 7:30 p.m., at 120 Hope Street. Call 555-0142. Bring a photo ID. Use the side door and ask for the cupboard line.
+   > 2. Grace Hall Pantry: Tuesday, 6:00 p.m. to 8:00 p.m., at 48 Hope Street (Grace Hall basement). Call 555-0163. No ID required; bring your own bags. Enter from the parking lot.
+   >
+   > These hours were last checked on November 18, 2026. If you can, call before you go.
 
 4. **The volunteer uses the output to finish the task.** The kept rows stay on screen next to the draft, and the volunteer checks each address, time, and phone number against them. If anything doesn't match, they press **Discard**. If it all matches, they press **Save** and hand the sheet to the person. The saved sheet is still on their account after they log out and after the app restarts, so the next call does not start from scratch.
 
@@ -78,14 +79,14 @@ All three use AWS free-tier resources. The model server needs 8 GiB of memory, b
 
 1. The browser requests the referral page. Without a valid session, the app redirects to sign-in. With one, it loads only that volunteer's saved sheets.
 2. The volunteer submits a neighborhood and a pickup window. The app checks the session again and filters the directory with a SQL query.
-3. The app sends only the kept rows to vLLM over the VPC's private network.
+3. The app sends only the kept rows to vLLM over the VPC's private network, one concurrent request per pantry. The app writes the count line, numbering, and date line itself.
 4. The app stores the response as a **draft** with the volunteer's id and the kept row ids, and shows it beside those rows.
 5. **Save** marks the draft as saved. **Discard** deletes it. Only saved sheets appear in the list, including after a restart.
 6. When a sheet is requested by id, the server checks that its owner matches the session user and returns 404 otherwise.
 
 ### Scope
 
-The directory is seed data. The prototype does not scrape pantry websites, send email or texts, draw maps, or accept public registration. **The model does not choose which rows match.** The database filter does that, and the model only orders and phrases the rows the filter kept.
+The directory is seed data. The prototype does not scrape pantry websites, send email or texts, draw maps, or accept public registration. **The model does not choose which rows match.** The database filter does that, and the model only rewrites each kept row in plain language.
 
 ---
 
@@ -179,26 +180,25 @@ COOKIE_SECURE=false        # true only if you add HTTPS
 
 1. Use the default VPC.
 2. Create three security groups:
-   - `sg-app`: inbound 80 from `0.0.0.0/0`, and 22 from `<YOUR_IP>/32`.
-   - `sg-db`: inbound 5432 from `sg-app` only.
-   - `sg-vllm`: inbound 8000 and 22 from `sg-app` only. No internet-facing inbound rule.
+   - `pantry-app-sg`: inbound 80 from `0.0.0.0/0`, and 22 from `<YOUR_IP>/32`.
+   - `pantry-db-sg`: inbound 5432 from `pantry-app-sg` only.
+   - `pantry-vllm-sg`: inbound 8000 and 22 from `pantry-app-sg` only. No internet-facing inbound rule.
 
 ### 2. Database (RDS)
 
-1. Create an RDS PostgreSQL instance from the free-tier template: `db.t4g.micro`, **Publicly accessible: No**, security group `sg-db`, initial database name `<DB_NAME>`.
+1. Create an RDS PostgreSQL instance from the free-tier template: `db.t4g.micro`, **Publicly accessible: No**, security group `pantry-db-sg`, initial database name `<DB_NAME>`.
 2. Copy the endpoint into `DATABASE_URL`.
 
 ### 3. Model server (vLLM)
 
-1. Launch an EC2 `m7i-flex.large` with Ubuntu 24.04, security group `sg-vllm`, and a 30 GiB disk. First check that this type is free-tier eligible in your console.
+1. Launch an EC2 `m7i-flex.large` with Ubuntu 24.04, security group `pantry-vllm-sg`, and a 25 GiB disk (the CPU image is 7.9 GB). First check that this type is free-tier eligible in your console.
 2. SSH in through the app host: `ssh -J ubuntu@<APP_PUBLIC_IP> ubuntu@<VLLM_PRIVATE_IP>`.
 3. Install Docker, copy `deploy/vllm/run_vllm.sh` to the host, and run:
 
    ```bash
    export VLLM_API_KEY=<VLLM_API_KEY>
-   export VLLM_CPU_IMAGE=<VLLM_CPU_IMAGE>
-   ./run_vllm.sh
-   docker logs -f vllm          # wait for "Application startup complete"
+   ./run_vllm.sh                # uses vllm/vllm-openai-cpu:latest-x86_64
+   docker logs -f vllm          # wait for "Application startup complete" (~150 s)
    ```
 
 4. From the app host, confirm private access works: `curl -H "Authorization: Bearer <VLLM_API_KEY>" http://<VLLM_PRIVATE_IP>:8000/v1/models`.
@@ -206,7 +206,7 @@ COOKIE_SECURE=false        # true only if you add HTTPS
 
 ### 4. Application
 
-1. Launch an EC2 `t3.micro` with Ubuntu 24.04 and security group `sg-app`.
+1. Launch an EC2 `t3.micro` with Ubuntu 24.04 and security group `pantry-app-sg`.
 2. On the host:
 
    ```bash
@@ -250,42 +250,52 @@ aws rds delete-db-instance --db-instance-identifier <DB_INSTANCE_ID> --skip-fina
 
 ## Deployment checks
 
-**Local test suite (passing):** `python -m pytest -q` runs 14 tests, one or more for each verification step below, against the real app with SQLite and a fake model.
+All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). Screenshots are in [docs/screenshots/](docs/screenshots/). Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 15 tests) covers the same steps on SQLite and PostgreSQL.
 
-**On AWS:** *to be filled in from the deployed system.*
-
-| # | Check | Expected | Result |
+| # | Check | Expected | Result on AWS |
 |---|---|---|---|
-| 1 | Admin signs in and creates regular user `volunteer1` | Account created | TBD |
-| 2 | `volunteer1` signs in (separate browser), generates and saves a sheet | Sheet listed | TBD |
-| 3 | `volunteer1` logs out, then submits a referral | 401 / redirected to sign-in, no model call | TBD |
-| 4 | Restart the app (`sudo systemctl restart pantry`), then `volunteer1` signs in | Saved sheet still listed and opens | TBD |
-| 5 | Signed in as `volunteer1`, `POST /admin/users` | HTTP 403, no row in `users` | TBD |
-| 6 | `volunteer1` requests another user's sheet id | HTTP 404 | TBD |
-| 7 | Admin deletes `volunteer1`; the old `volunteer1` session reloads the sheet | Redirected to sign-in | TBD |
-| 8 | Fresh login with the deleted credentials | Login fails (401) | TBD |
-| 9 | `curl` to vLLM port 8000 and RDS port 5432 from the internet | Connection times out | TBD |
+| 1 | `create-admin` on the app host, then run it again | Admin saved with role `admin` and an Argon2 hash; the second run refuses | ✅ RDS row `admin admin $argon2id$...`. The second-run refusal was verified locally and in the tests (`test_create_admin_command_refuses_second_admin`); *to show on AWS in the video* |
+| 2 | Admin signs in and creates `volunteer1` | Account created | ✅ "Created account volunteer1"; RDS: `(2, 'volunteer1', 'user')` |
+| 3 | `volunteer1` signs in (separate incognito session), generates and saves a sheet | Sheet saved and owned by volunteer1 | ✅ RDS: `sheet 1 owner_id 2 volunteer1 saved`; all 8 draft checks passed (screenshot 03) |
+| 4 | `volunteer1` logs out, then submits again | 401, no model call | ✅ `POST /sheets/3/save` → 401 after `POST /logout` (screenshot 05); `POST /referrals` with no session → 401; volunteer1's sessions marked revoked; no vLLM call after logout |
+| 5 | `sudo systemctl restart pantry`, then `volunteer1` signs in again | Saved sheet still listed and opens | ✅ After the restart at 06:51:18 UTC: `POST /login` 303, `GET /sheets/3` 200 (screenshot 06) |
+| 6 | Signed in as `volunteer1`: open `/admin/users` and `POST /admin/users` (create "sneaky") | 403 and no new row | ✅ Both 403 (screenshots 07, 08); RDS still only `admin`, `volunteer1`; "sneaky" does not exist |
+| 7 | Admin deletes `volunteer1`; the open volunteer session reloads | Redirected to sign-in | ✅ `POST /admin/users/2/delete` 303 (screenshot 09); RDS: volunteer1's sheets and sessions deleted; reload → `GET /referrals` 303 to `/login` |
+| 8 | Fresh login with the deleted credentials | Fails | ✅ `POST /login` → 401, "Invalid username or password." (screenshot 10) |
+| 9 | From the internet: vLLM port 8000 and 22, RDS port 5432 | No connection | ✅ All three: no connection. From the app host: vLLM 200 with API key, 401 without |
 
 ## Operational measurement
 
-*To be filled in.* One traced request from the app to vLLM. The app logs a line like this for every model call (`sudo journalctl -u pantry`):
+One traced request from the app to vLLM: Hope Street, Tuesday 17:00–23:59, which keeps 2 pantries. The app logs this line for every sheet (`sudo journalctl -u pantry`):
 
 ```
-INFO pantry.llm vllm_request model=Qwen/Qwen2.5-0.5B-Instruct rows=2 latency_ms=<N> prompt_tokens=<N> completion_tokens=<N>
+INFO pantry.llm vllm_request model=Qwen/Qwen2.5-0.5B-Instruct rows=2 calls=2 latency_ms=11702 prompt_tokens=751 completion_tokens=122
 ```
 
 | Field | Value |
 |---|---|
-| Model | `Qwen/Qwen2.5-0.5B-Instruct` |
-| Instance | `m7i-flex.large`, CPU only |
-| Request | Hope Street, Tuesday 17:00–23:59 (2 kept rows) |
-| Prompt / completion tokens | TBD |
-| Elapsed time, from the app sending the request to receiving the full response | TBD |
-| How it was measured | `time.perf_counter()` around the non-streaming `chat.completions.create` call in `pantry/llm.py` |
+| Model | `Qwen/Qwen2.5-0.5B-Instruct`, vLLM CPU image, `m7i-flex.large` (2 vCPU, AVX-512/AMX) |
+| What was timed | Wall-clock time from the app sending the first request to vLLM until the last full response arrived (`time.perf_counter()` around the concurrent, non-streaming `chat.completions.create` calls in `pantry/llm.py`). It excludes the browser and database. |
+| Elapsed time | **11.7 s** for the 2-pantry sheet (2 concurrent calls); 9.9 s for a 1-pantry sheet |
+| Tokens | 751 prompt + 122 completion |
+| For comparison | The database steps of a request (session/user lookup plus directory filter) take **1.7 ms** (median of 20) |
+
+**Measured revision:** the first deployed version sent one prompt for the whole sheet. On the same hardware it took **27.3 s** (361 + 160 tokens). It sometimes invented entries, and once ran to the 400-token limit (68 s). The current version has the app write the header, numbering, and date line, and asks the model for one paragraph per pantry, sent concurrently. It took 11.7 s and passed all checks in every test run. Details are in [docs/deployment-evidence.md](docs/deployment-evidence.md).
 
 ## Design decision: what limits throughput at 20× load
 
-*To be completed with measurements from `scripts/load_test.py` at `--concurrency 1` and `--concurrency 20`.* The expected answer is the CPU-only vLLM server. The web and database steps are short queries, while each sheet needs a full generation pass on two vCPUs. The evidence will be the median latency and requests per minute at 1 versus 20 concurrent requests.
+**The CPU-only vLLM server limits throughput first.** Measured on the deployed system: Hope Street sheets (2 vLLM calls each) sent at the same time from the app host, using the app's own `generate_sheet` code:
+
+| Sheets at once | vLLM calls | Median time per sheet | Sheets per minute | Completion tokens/s | Draft checks passed |
+|---|---|---|---|---|---|
+| 1 | 2 | 11.7 s | 5.1 | 10.4 | 1/1 |
+| 5 | 10 | 14.7 s | 20.4 | 41.4 | 5/5 |
+| 20 | 40 | 23.1 s | 51.4 | 104.5 | 20/20 |
+
+- **Evidence:** during the 20× run, the vLLM container used **204% CPU** (both vCPUs saturated) and 6.2 of 7.6 GiB of memory. The database steps take 1.7 ms per request, more than 6,000 times less than generation, and the app host only waits on network calls.
+- **Why 20× still works:** vLLM batches concurrent requests, so 20× the load raised throughput 10× (5.1 → 51.4 sheets per minute) while latency only doubled (11.7 → 23.1 s). This is why the app sends one request per pantry concurrently instead of one long request.
+- **What breaks next:** with both cores saturated, more load mostly adds latency. Its KV cache (174,720 tokens) is not the limit at this size. The next limits are the app's request threads (2 Uvicorn workers, each request holding a thread for the full generation) and the 180 s Nginx timeout.
+- **How to scale:** the app tier is stateless, since sessions and sheets live in RDS. It could run as an Auto Scaling group behind an Application Load Balancer, as in lecture 14. Real headroom, though, needs a larger CPU or GPU instance for vLLM, or several vLLM servers behind a load balancer.
 
 ---
 
@@ -293,4 +303,4 @@ INFO pantry.llm vllm_request model=Qwen/Qwen2.5-0.5B-Instruct rows=2 latency_ms=
 
 - **Claude (Anthropic) via Claude Code** checked the proposal against the assignment requirements. It found a contradiction in the save step, unclear free-tier sizing, an unnamed database, and a thin model role. It then revised the proposal PDF and drafted this README, including the architecture sketch and deployment outline.
 - **Claude Code also wrote the first version of the application code**, working from the assignment and the course lecture on authenticated LLM services. That includes the FastAPI app, server-side sessions, admin-only account management, the directory filter, the vLLM client and draft checks, the test suite, and the deployment files. It ran the tests locally and committed each stage separately. I reviewed the code and am responsible for deploying and testing it on AWS.
-- *(Add any later AI use here, for example debugging the AWS deployment.)*
+- **Claude Code also ran the AWS deployment** from my machine, after I signed the AWS CLI in and approved each step. It created the security groups, RDS, and both EC2 instances, set up the servers over SSH, and ran the private-endpoint checks, the latency measurement, and the load test. It also found and fixed the deployment bugs recorded in the commit history (the vLLM launch script, and the prompt redesign after testing the real model). I created the admin account myself, so its password was never shared, and I did the browser checks shown in the screenshots.
