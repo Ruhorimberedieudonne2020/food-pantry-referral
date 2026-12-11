@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Referral sheet · Food Pantry Referral Guide{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Referral sheet
+    {% if sheet.status == 'draft' %}<span class="badge draft">Draft: check before saving</span>
+    {% else %}<span class="badge">Saved</span>{% endif %}
+  </h1>
+  {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
+  <p class="meta">{{ sheet.neighborhood }} · {{ sheet.day_name }}, {{ fmt_time(sheet.window_start) }} – {{ fmt_time(sheet.window_end) }}</p>
+
+  <div class="sheet">{{ sheet.content }}</div>
+
+  <h2>Check against the directory</h2>
+  <ul class="checks">
+    {% for c in checks %}
+    <li class="{{ 'ok' if c.ok else 'warn' }}">{{ '✓' if c.ok else '!' }} {{ c.text }}</li>
+    {% endfor %}
+  </ul>
+
+  {% if sheet.status == 'draft' %}
+  <div class="actions">
+    <form method="post" action="/sheets/{{ sheet.id }}/save" class="inline">
+      <button type="submit">Save sheet</button>
+    </form>
+    <form method="post" action="/sheets/{{ sheet.id }}/discard" class="inline">
+      <button type="submit" class="secondary">Discard</button>
+    </form>
+  </div>
+  {% else %}
+  <div class="actions"><a href="/referrals">Back to referrals</a></div>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Directory rows the model was given</h2>
+  <table>
+    <thead><tr><th>Pantry</th><th>Hours</th><th>Address</th><th>Phone</th><th>Bring</th><th>How to get in</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.name }}</td>
+        <td>{{ r.day_name }} {{ fmt_time(r.opens_at) }}–{{ fmt_time(r.closes_at) }}</td>
+        <td>{{ r.address }}</td>
+        <td>{{ r.phone }}</td>
+        <td>{{ r.what_to_bring }}</td>
+        <td>{{ r.pickup_note }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="meta">Written by {{ sheet.model }} in {{ '%.1f' % (sheet.latency_ms / 1000) }} s
+    {% if sheet.completion_tokens %}({{ sheet.prompt_tokens }} prompt + {{ sheet.completion_tokens }} completion tokens){% endif %}.
+    Directory last verified {{ rows[0].last_verified.strftime('%B %-d, %Y') if rows else 'unknown' }}.</p>
+</section>
+{% endblock %}
