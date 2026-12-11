@@ -151,3 +151,25 @@ concurrent=20 sheets (40 vLLM calls): latency median 23.1 s | wall 23.3 s | 51.4
 ```
 
 On the vLLM host during the run: `vllm container CPU 203.92% MEM 6.164GiB / 7.594GiB`, overall CPU 86% user + 14% system, 0% idle.
+
+## Re-run on the final version
+
+December 11, 2026, times UTC, from `journalctl -u pantry` on the app host and SQL on RDS.
+
+```
+18:19:51  verify1 created (id 6, role user, $argon2id$...)
+18:23:04  vllm_request model=Qwen/Qwen2.5-0.5B-Instruct rows=2 calls=2 latency_ms=11239 prompt_tokens=751 completion_tokens=122
+18:23:22  sheet 5 saved, owner_id 6
+18:26:38  POST /logout -> session 44 revoked
+          GET /referrals -> 303 /login ; POST /referrals -> 401 ; POST /chat -> 401
+18:28:02  systemctl restart pantry
+18:35:00  systemctl restart pantry (pid 24922 -> 25100)
+18:35:42  POST /login 303 ; 18:36:12 GET /sheets 200 ; 18:36:28 GET /sheets/5 200
+18:38:15  GET /admin/users 403 ; 18:38:55 GET /admin/users 403
+18:40:15  POST /admin/users 403
+          SQL: accounts named like 'sneaky' = 0 ; users = admin, volunteer1, volunteer2, verify1
+21:12:09  POST /admin/users/6/delete 303 ; GET /admin/users?msg=user-deleted 200
+          SQL: users where username='verify1' = 0 ; sessions user 6 = 0 ; chat_messages owner 6 = 0 ; sheets id 5 = 0
+21:16:42  GET /sheets/5 303 -> GET /login 200   (open tab of the deleted user)
+21:16:59  POST /login 401 Unauthorized         (deleted credentials)
+```

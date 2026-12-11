@@ -336,6 +336,20 @@ All checks below were run on the deployed system on **December 11, 2026** (app a
 | 8 | Fresh login with the deleted credentials | Fails | ✅ `POST /login` → 401, "Invalid username or password." (screenshot 10) |
 | 9 | From the internet: vLLM port 8000 and 22, RDS port 5432 | No connection | ✅ All three: no connection. From the app host: vLLM 200 with API key, 401 without |
 
+**Re-run on the final version (December 11, 2026, 18:19–21:17 UTC).** After the redesign, Settings page, help assistant, inactivity timeout and unique-username changes, the same steps were run again on AWS with a new account `verify1`. Every check passed again:
+
+| # | Check | Result on AWS (server log / RDS) |
+|---|---|---|
+| 1 | Admin creates `verify1` | ✅ RDS: `(6, 'verify1', 'user')`, Argon2 hash |
+| 2 | `verify1` generates and saves a sheet | ✅ `vllm_request ... rows=2 calls=2 latency_ms=11239`; sheet #5 saved, owner 6 |
+| 3 | `verify1` logs out, then submits again | ✅ Session revoked; `GET /referrals` 303 to sign-in; `POST /referrals` and `POST /chat` with no session → 401 |
+| 4 | `sudo systemctl restart pantry`, sign in again | ✅ Restarted twice (18:28:02, 18:35:00); `GET /sheets/5` 200, sheet still there |
+| 5 | `verify1` opens `/admin/users` and sends `POST /admin/users` ("sneaky") | ✅ Both 403; RDS: no "sneaky" account |
+| 6 | Admin deletes `verify1` while its sheet tab is open | ✅ `POST /admin/users/6/delete` 303; RDS: user, sheet #5, sessions and chat messages all 0 rows |
+| 7 | Reload the open sheet tab, then log in with the deleted credentials | ✅ `GET /sheets/5` 303 to `/login`; `POST /login` 401, "Invalid username or password." |
+
+Log lines for the re-run are in [docs/deployment-evidence.md](docs/deployment-evidence.md#re-run-on-the-final-version).
+
 ## Operational measurement
 
 One traced request from the app to vLLM: Hope Street, Tuesday 17:00–23:59, which keeps 2 pantries. The app logs this line for every sheet (`sudo journalctl -u pantry`):
