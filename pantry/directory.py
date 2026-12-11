@@ -1,7 +1,8 @@
 """Directory filtering. This is plain SQL; the model never decides which
 pantries match."""
 
-from datetime import time
+from dataclasses import dataclass, field
+from datetime import date, time
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -40,3 +41,66 @@ def fmt_time(t: time) -> str:
     hour = t.hour % 12 or 12
     suffix = "a.m." if t.hour < 12 else "p.m."
     return f"{hour}:{t.minute:02d} {suffix}"
+
+
+DAY_ABBR = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+
+def _day_runs(days: list[int]) -> str:
+    """[0,1,2,3,4] -> 'Mon–Fri'; [1,3] -> 'Tue, Thu'; [5,6] -> 'Sat, Sun'."""
+    days = sorted(set(days))
+    runs: list[list[int]] = []
+    for d in days:
+        if runs and d == runs[-1][-1] + 1:
+            runs[-1].append(d)
+        else:
+            runs.append([d])
+    parts = []
+    for run in runs:
+        if len(run) >= 3:
+            parts.append(f"{DAY_ABBR[run[0]]}–{DAY_ABBR[run[-1]]}")
+        else:
+            parts.extend(DAY_ABBR[d] for d in run)
+    return ", ".join(parts)
+
+
+@dataclass
+class PantryListing:
+    """One pantry (same name and address) with all its opening days merged."""
+    name: str
+    neighborhood: str
+    address: str
+    phone: str
+    schedule: list[tuple[str, str]] = field(default_factory=list)   # ("Mon–Fri", "9:00 a.m. – 1:00 p.m.")
+    what_to_bring: list[str] = field(default_factory=list)
+    pickup_notes: list[str] = field(default_factory=list)
+    last_verified: date | None = None
+    slots: int = 0
+
+
+def group_pantries(rows: list[Pantry]) -> list[PantryListing]:
+    """Merge directory rows (one per opening day) into one listing per pantry,
+    keeping every day, hour, and note. Listings are sorted by name."""
+    by_key: dict[tuple[str, str], list[Pantry]] = {}
+    for r in rows:
+        by_key.setdefault((r.name, r.address), []).append(r)
+    listings = []
+    for (name, address), group in by_key.items():
+        first = group[0]
+        hours: dict[tuple[time, time], list[int]] = {}
+        for r in group:
+            hours.setdefault((r.opens_at, r.closes_at), []).append(r.weekday)
+        schedule = [
+            (_day_runs(days), f"{fmt_time(o)} – {fmt_time(c)}")
+            for (o, c), days in sorted(hours.items(), key=lambda kv: (min(kv[1]), kv[0][0]))
+        ]
+        listings.append(PantryListing(
+            name=name, neighborhood=first.neighborhood, address=address,
+            phone=" / ".join(dict.fromkeys(r.phone for r in group)),
+            schedule=schedule,
+            what_to_bring=list(dict.fromkeys(r.what_to_bring.rstrip(". ") for r in group)),
+            pickup_notes=list(dict.fromkeys(r.pickup_note.rstrip(". ") for r in group)),
+            last_verified=max(r.last_verified for r in group),
+            slots=len(group),
+        ))
+    return sorted(listings, key=lambda p: p.name.lower())

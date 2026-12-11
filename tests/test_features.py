@@ -197,3 +197,26 @@ def test_generation_retries_a_pantry_whose_paragraph_dropped_the_phone(fresh_db,
         calls.clear(); answers = iter([reply(good)])
         llm.generate_sheet([r], r.neighborhood, r.day_name)
         assert len(calls) == 1                             # complete on the first try: no retry
+
+
+def test_directory_shows_one_row_per_pantry_with_all_its_days(fresh_db, volunteer):
+    """A pantry open on several days is one row listing every day and hour,
+    not one row per day."""
+    from pantry import db as dbmod
+    from pantry.cli import seed_directory
+    from pantry.directory import _day_runs
+
+    assert _day_runs([0, 1, 2, 3, 4]) == "Mon–Fri"
+    assert _day_runs([1, 3]) == "Tue, Thu"
+    assert _day_runs([5, 6]) == "Sat, Sun"
+
+    with dbmod.SessionLocal() as s:
+        seed_directory(s)        # the real directory: AFAC opens 6 days a week
+    page = volunteer.get("/directory?neighborhood=Arlington, VA").text
+    assert page.count("<strong>Arlington Food Assistance Center</strong>") == 1
+    assert "Mon–Fri" in page and "9:00 a.m. – 1:00 p.m." in page
+    assert "Sat" in page and "9:00 a.m. – 12:00 p.m." in page
+    assert "1 pantry · 6 opening days" in page
+    # Filtering by day still works: Saturday keeps only the Saturday hours.
+    sat = volunteer.get("/directory?neighborhood=Arlington, VA&weekday=5").text
+    assert "Mon–Fri" not in sat and "9:00 a.m. – 12:00 p.m." in sat

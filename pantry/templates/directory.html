@@ -5,7 +5,7 @@
   <div>
     <p class="eyebrow">Pantry directory</p>
     <h1>Every pantry the guide can refer to</h1>
-    <p class="muted">These are the rows the referral filter searches. The model only ever sees the rows that match a request.</p>
+    <p class="muted">One row per pantry, with every day it opens. The referral filter searches these hours; the model only ever sees the pantries that match a request.</p>
   </div>
 </div>
 
@@ -27,7 +27,7 @@
     </div>
     <button type="submit" class="btn btn-secondary"><span class="label">Filter</span></button>
     {% if f.neighborhood or f.weekday %}<a href="/directory" class="link">Clear</a>{% endif %}
-    <span class="toolbar-meta muted">{{ total }} opening slot{{ '' if total == 1 else 's' }}</span>
+    <span class="toolbar-meta muted">{{ pantry_count }} pantr{{ 'y' if pantry_count == 1 else 'ies' }} · {{ total }} opening day{{ '' if total == 1 else 's' }}</span>
   </form>
 
   {% for hood, rows in grouped.items() %}
@@ -36,15 +36,19 @@
     <table class="table">
       <thead><tr><th>Pantry</th><th>Open</th><th>Address</th><th>Phone</th><th>What to bring</th><th>How to get in</th><th>Verified</th></tr></thead>
       <tbody>
-        {% for r in rows %}
+        {% for p in rows %}
         <tr>
-          <td><strong>{{ r.name }}</strong></td>
-          <td class="nowrap">{{ r.day_name }}<br><span class="muted">{{ fmt_time(r.opens_at) }} – {{ fmt_time(r.closes_at) }}</span></td>
-          <td>{{ r.address }}</td>
-          <td class="nowrap">{{ r.phone }}</td>
-          <td>{{ r.what_to_bring }}</td>
-          <td>{{ r.pickup_note }}</td>
-          <td class="nowrap muted">{{ r.last_verified.strftime('%b %-d, %Y') }}</td>
+          <td><strong>{{ p.name }}</strong></td>
+          <td>
+            <ul class="hours-list">
+              {% for days, hours in p.schedule %}<li><span class="hours-days">{{ days }}</span><span class="muted">{{ hours }}</span></li>{% endfor %}
+            </ul>
+          </td>
+          <td>{{ p.address }}</td>
+          <td class="nowrap">{{ p.phone }}</td>
+          <td>{{ p.what_to_bring|join('. ') }}</td>
+          <td>{{ p.pickup_notes|join('. ') }}</td>
+          <td class="nowrap muted">{{ p.last_verified.strftime('%b %-d, %Y') }}</td>
         </tr>
         {% endfor %}
       </tbody>

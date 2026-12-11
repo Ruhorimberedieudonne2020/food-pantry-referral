@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from .auth import get_current_user
 from .db import get_db
-from .directory import neighborhoods
+from .directory import group_pantries, neighborhoods
 from .models import ROLE_USER, STATUS_SAVED, WEEKDAYS, AuthSession, Pantry, Sheet, User
 from .web import render
 
@@ -65,11 +65,15 @@ def directory(
         stmt = stmt.where(Pantry.weekday == int(weekday))
     rows = db.scalars(stmt).all()
 
-    grouped: dict[str, list[Pantry]] = {}
-    for r in rows:
-        grouped.setdefault(r.neighborhood, []).append(r)
+    # One listing per pantry: a pantry open on several days is one row with all its hours.
+    grouped: dict[str, list] = {}
+    for listing in group_pantries(rows):
+        grouped.setdefault(listing.neighborhood, []).append(listing)
+    grouped = dict(sorted(grouped.items()))
+    pantry_count = sum(len(v) for v in grouped.values())
     return render(
         request, "directory.html", user=user, active="directory",
-        grouped=grouped, total=len(rows), neighborhoods=neighborhoods(db), weekdays=WEEKDAYS,
+        grouped=grouped, total=len(rows), pantry_count=pantry_count,
+        neighborhoods=neighborhoods(db), weekdays=WEEKDAYS,
         f={"neighborhood": neighborhood, "weekday": weekday},
     )
