@@ -15,6 +15,8 @@ from .models import User
 templates = Jinja2Templates(directory=str(Path(__file__).with_name("templates")))
 templates.env.globals["fmt_time"] = fmt_time
 templates.env.globals["session_hours"] = settings.session_hours
+from .directory import by_state  # noqa: E402
+templates.env.filters["by_state"] = by_state
 templates.env.globals["session_idle_minutes"] = settings.session_idle_minutes
 
 

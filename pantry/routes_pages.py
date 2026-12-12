@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from .auth import get_current_user
 from .db import get_db
-from .directory import group_pantries, neighborhoods
+from .directory import area_sort_key, group_pantries, neighborhoods
 from .cli import MIN_PASSWORD
 from .models import ROLE_USER, STATUS_SAVED, WEEKDAYS, AuthSession, Pantry, Sheet, User
 from .web import render
@@ -77,7 +77,7 @@ def directory(
     grouped: dict[str, list] = {}
     for listing in group_pantries(rows):
         grouped.setdefault(listing.neighborhood, []).append(listing)
-    grouped = dict(sorted(grouped.items()))
+    grouped = dict(sorted(grouped.items(), key=lambda kv: area_sort_key(kv[0])))
     pantry_count = sum(len(v) for v in grouped.values())
     return render(
         request, "directory.html", user=user, active="directory",

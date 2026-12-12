@@ -219,3 +219,18 @@ def test_directory_shows_one_row_per_pantry_with_all_its_days(fresh_db, voluntee
     # Filtering by day still works: Saturday keeps only the Saturday hours.
     sat = volunteer.get("/directory?neighborhood=Arlington, VA&weekday=5").text
     assert "Mon–Fri" not in sat and "8:30 a.m. – 12:30 p.m." in sat
+
+
+def test_areas_are_ordered_dc_then_maryland_then_virginia(fresh_db, volunteer):
+    from pantry import db as dbmod
+    from pantry.cli import seed_directory
+    from pantry.directory import neighborhoods
+
+    with dbmod.SessionLocal() as s:
+        seed_directory(s)
+        areas = neighborhoods(s)
+    states = [a.split()[-1] if a.split()[-1] in ("DC", "MD", "VA") else ("DC" if " DC" in a else "?") for a in areas]
+    assert states == sorted(states, key=["DC", "MD", "VA"].index)
+    assert areas[0] == "Northeast DC (CUA campus)"
+    form = volunteer.get("/referrals").text
+    assert form.index('label="Washington, DC"') < form.index('label="Maryland"') < form.index('label="Virginia"')

@@ -10,8 +10,36 @@ from sqlalchemy.orm import Session
 from .models import Pantry
 
 
+STATES = [("DC", "Washington, DC"), ("MD", "Maryland"), ("VA", "Virginia")]
+
+
+def area_state(area: str) -> str:
+    """'Northwest DC' -> 'DC'; 'Arlington, VA' -> 'VA'; anything else -> ''."""
+    tail = area.replace("(", " ").replace(")", " ").replace(",", " ").split()
+    for code, _ in STATES:
+        if code in tail:
+            return code
+    return ""
+
+
+def area_sort_key(area: str) -> tuple:
+    """DC first, then Maryland, then Virginia; A–Z within each state."""
+    codes = [c for c, _ in STATES]
+    state = area_state(area)
+    return (codes.index(state) if state in codes else len(codes), area.lower())
+
+
 def neighborhoods(db: Session) -> list[str]:
-    return list(db.scalars(select(Pantry.neighborhood).distinct().order_by(Pantry.neighborhood)))
+    return sorted(db.scalars(select(Pantry.neighborhood).distinct()), key=area_sort_key)
+
+
+def by_state(areas: list[str]) -> list[tuple[str, list[str]]]:
+    """Areas grouped under state headings, for <optgroup> lists."""
+    groups: dict[str, list[str]] = {}
+    for a in sorted(areas, key=area_sort_key):
+        label = dict(STATES).get(area_state(a), "Other")
+        groups.setdefault(label, []).append(a)
+    return list(groups.items())
 
 
 def find_matches(db: Session, neighborhood: str, weekday: int, start: time, end: time) -> list[Pantry]:

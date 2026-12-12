@@ -20,8 +20,10 @@
         <div class="field">
           <label for="neighborhood">Neighborhood</label>
           <select id="neighborhood" name="neighborhood" required>
-            {% for n in neighborhoods %}
-            <option value="{{ n }}" {% if f.neighborhood == n %}selected{% endif %}>{{ n }}</option>
+            {% for state, areas in neighborhoods|by_state %}
+            <optgroup label="{{ state }}">
+              {% for n in areas %}<option value="{{ n }}" {% if f.neighborhood == n %}selected{% endif %}>{{ n }}</option>{% endfor %}
+            </optgroup>
             {% endfor %}
           </select>
         </div>
