@@ -50,8 +50,12 @@
 
   <main class="page {% block main_class %}{% endblock %}">
     {% if flash %}
-    <div class="alert alert-{{ flash[0] }}" role="status">
-      {{ icon('check' if flash[0] == 'success' else 'info') }}<span>{{ flash[1] }}</span>
+    {# Shown as a toast that stays on screen wherever you are; success messages fade after a few seconds. #}
+    <div class="toast-wrap">
+      <div class="alert alert-{{ flash[0] }} toast" role="status" data-toast {% if flash[0] == 'success' %}data-autohide{% endif %}>
+        {{ icon('check' if flash[0] == 'success' else 'info') }}<span>{{ flash[1] }}</span>
+        <button type="button" class="toast-x" data-toast-close aria-label="Dismiss">{{ icon('x', 'icon icon-sm') }}</button>
+      </div>
     </div>
     {% endif %}
     {% block content %}{% endblock %}
@@ -94,6 +98,17 @@
 {% endif %}
 
   <script>
+    // Toast: close button, auto-hide for success, and drop ?msg= from the address so a reload doesn't repeat it.
+    (function () {
+      document.querySelectorAll('[data-toast]').forEach(function (t) {
+        function hide() { t.classList.add('toast-out'); setTimeout(function () { t.remove(); }, 250); }
+        t.querySelector('[data-toast-close]').addEventListener('click', hide);
+        if (t.hasAttribute('data-autohide')) setTimeout(hide, 5000);
+      });
+      if (location.search.indexOf('msg=') !== -1 && history.replaceState) {
+        var u = new URL(location.href); u.searchParams.delete('msg'); history.replaceState(null, '', u.pathname + u.search + u.hash);
+      }
+    })();
     // Top-bar clock: "6:42 p.m." over "Friday, December 11, 2026", updated every few seconds.
     (function () {
       var box = document.getElementById('topclock');

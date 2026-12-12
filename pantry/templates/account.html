@@ -1,5 +1,36 @@
 {% extends "base.html" %}
-{% block title %}Settings · Pantry Referral Guide{% endblock %}
+{% block title %}Settings · Pantry Referral Guide<script>
+  // Settings tabs: show one section at a time (Profile, Password, ...), chosen from the menu
+  // or the address (#password). Without JavaScript every section stays visible.
+  (function () {
+    var root = document.querySelector('[data-settings]');
+    if (!root) return;
+    var links = root.querySelectorAll('.settings-nav a');
+    var sections = root.querySelectorAll('.settings-section');
+    var ids = Array.prototype.map.call(sections, function (s) { return s.id; });
+    function show(id, focus) {
+      if (ids.indexOf(id) === -1) id = ids[0];
+      sections.forEach(function (s) { s.hidden = s.id !== id; });
+      links.forEach(function (a) {
+        var on = a.getAttribute('href') === '#' + id;
+        a.classList.toggle('active', on);
+        if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      });
+      if (focus) { var f = document.getElementById(id).querySelector('input:not([disabled]), button'); if (f) f.focus({ preventScroll: true }); }
+    }
+    links.forEach(function (a) {
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        var id = a.getAttribute('href').slice(1);
+        history.replaceState(null, '', '#' + id);
+        show(id, true);
+      });
+    });
+    window.addEventListener('hashchange', function () { show(location.hash.slice(1)); });
+    show(root.dataset.open || location.hash.slice(1) || ids[0]);
+  })();
+</script>
+{% endblock %}
 {% block content %}
 <div class="page-head">
   <div class="settings-id">
@@ -13,7 +44,8 @@
 </div>
 
 {% set p = profile or {'full_name': user.full_name or '', 'contact': user.contact or ''} %}
-<div class="settings">
+{% set open_section = 'password' if error else ('profile' if profile_error else '') %}
+<div class="settings" data-settings data-open="{{ open_section }}">
   <nav class="settings-nav" aria-label="Settings sections">
     <a href="#profile">{{ icon('user', 'icon icon-sm') }}<span>Profile</span></a>
     <a href="#password">{{ icon('key', 'icon icon-sm') }}<span>Password</span></a>
@@ -152,4 +184,35 @@
     {% endif %}
   </div>
 </div>
+<script>
+  // Settings tabs: show one section at a time (Profile, Password, ...), chosen from the menu
+  // or the address (#password). Without JavaScript every section stays visible.
+  (function () {
+    var root = document.querySelector('[data-settings]');
+    if (!root) return;
+    var links = root.querySelectorAll('.settings-nav a');
+    var sections = root.querySelectorAll('.settings-section');
+    var ids = Array.prototype.map.call(sections, function (s) { return s.id; });
+    function show(id, focus) {
+      if (ids.indexOf(id) === -1) id = ids[0];
+      sections.forEach(function (s) { s.hidden = s.id !== id; });
+      links.forEach(function (a) {
+        var on = a.getAttribute('href') === '#' + id;
+        a.classList.toggle('active', on);
+        if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      });
+      if (focus) { var f = document.getElementById(id).querySelector('input:not([disabled]), button'); if (f) f.focus({ preventScroll: true }); }
+    }
+    links.forEach(function (a) {
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        var id = a.getAttribute('href').slice(1);
+        history.replaceState(null, '', '#' + id);
+        show(id, true);
+      });
+    });
+    window.addEventListener('hashchange', function () { show(location.hash.slice(1)); });
+    show(root.dataset.open || location.hash.slice(1) || ids[0]);
+  })();
+</script>
 {% endblock %}

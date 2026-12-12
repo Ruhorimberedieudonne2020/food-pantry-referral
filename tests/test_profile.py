@@ -90,7 +90,7 @@ def test_admin_profile_route_refuses_admin_accounts(admin):
 
 def test_user_edits_own_details(volunteer, admin):
     r = volunteer.post("/account/profile", data={"full_name": "Robin Park", "contact": "202-555-0101"})
-    assert r.status_code == 303 and r.headers["location"] == "/account?msg=profile-saved"
+    assert r.status_code == 303 and r.headers["location"] == "/account?msg=profile-saved#profile"
     assert "Robin Park" in volunteer.get("/account").text
     r = volunteer.post("/account/profile", data={"full_name": "Robin Park", "contact": "nope"})
     assert r.status_code == 400 and _user(VOLUNTEER[0]).contact == "202-555-0101"

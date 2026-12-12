@@ -145,7 +145,7 @@ def update_own_profile(
     user.full_name = full_name
     user.contact = contact_clean
     db.commit()
-    return RedirectResponse("/account?msg=profile-saved", status_code=303)
+    return RedirectResponse("/account?msg=profile-saved#profile", status_code=303)
 
 
 @router.post("/account/sessions/sign-out-others")

@@ -111,3 +111,14 @@ def test_admin_dashboard_shows_tasks_and_team_counts_but_no_sheet_content(admin,
 def test_volunteer_dashboard_has_no_admin_panel(volunteer):
     page = volunteer.get("/dashboard").text
     assert "Admin tasks" not in page and "Team at a glance" not in page and "Add volunteer" not in page
+
+
+def test_settings_opens_the_section_with_the_error_and_messages_are_toasts(volunteer):
+    """Settings shows one section at a time: a password error opens Password, a
+    profile error opens Profile. Messages after an action are on-screen toasts."""
+    bad_pw = volunteer.post("/account/password", data={"current_password": "wrong", "new_password": "x" * 10, "confirm": "x" * 10})
+    assert bad_pw.status_code == 400 and 'data-settings data-open="password"' in bad_pw.text
+    bad_profile = volunteer.post("/account/profile", data={"full_name": "", "contact": ""})
+    assert bad_profile.status_code == 400 and 'data-settings data-open="profile"' in bad_profile.text
+    ok = volunteer.get("/account?msg=profile-saved").text
+    assert 'class="alert alert-success toast"' in ok and "data-autohide" in ok
