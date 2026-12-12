@@ -1,0 +1,54 @@
+{# New volunteer dialog, shared by the Accounts page and the admin dashboard. "next" is the page
+   to return to; a validation error reopens it there with the typed values. #}
+{% set n = new or {} %}
+<dialog class="modal" id="new-volunteer" aria-labelledby="new-volunteer-title" {% if new %}data-open-on-load{% endif %}>
+  <form method="post" action="/admin/users" class="form" data-password-form>
+    <input type="hidden" name="next" value="{{ next_page or '/admin/users' }}">
+    <div class="modal-head">
+      <span class="modal-icon">{{ icon('users') }}</span>
+      <div>
+        <h2 id="new-volunteer-title">New volunteer</h2>
+        <p class="muted small">Share the password in person; they can change it in Settings.</p>
+      </div>
+      <button type="button" class="btn btn-ghost btn-icon modal-x" data-dialog-close aria-label="Close">{{ icon('x') }}</button>
+    </div>
+    <div class="modal-body">
+      {% if new and error %}<div class="alert alert-error" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>{% endif %}
+      <div class="field">
+        <label for="full_name">Full name</label>
+        <input id="full_name" name="full_name" type="text" maxlength="120" required autocomplete="off" value="{{ n.full_name or '' }}">
+        <p class="hint">Shown on the team list and their dashboard.</p>
+      </div>
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" required autocomplete="off" value="{{ n.username or '' }}">
+        <p class="hint">Used to sign in. No spaces; must not be taken.</p>
+      </div>
+      <div class="field">
+        <label for="contact">Contact phone or email <span class="muted">(optional)</span></label>
+        <input id="contact" name="contact" type="text" maxlength="120" autocomplete="off" value="{{ n.contact or '' }}">
+        <p class="hint">Only administrators and this volunteer can see it.</p>
+      </div>
+      <div class="field">
+        <div class="label-row">
+          <label for="password">First password</label>
+          <span class="label-actions">
+            <button type="button" class="link-btn" data-generate-password>Generate</button>
+            <button type="button" class="link-btn" data-toggle-password aria-pressed="false">Show</button>
+          </span>
+        </div>
+        <input id="password" name="password" type="password" minlength="{{ min_password }}" required autocomplete="new-password">
+        <p class="hint">At least {{ min_password }} characters.</p>
+      </div>
+      <div class="field">
+        <label for="confirm">Repeat password</label>
+        <input id="confirm" name="confirm" type="password" minlength="{{ min_password }}" required autocomplete="new-password">
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-secondary" data-dialog-close>Cancel</button>
+      <button type="submit" class="btn btn-primary">{{ icon('plus') }}<span class="label">Create account</span></button>
+    </div>
+  </form>
+</dialog>
+

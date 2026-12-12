@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from .auth import get_current_user
 from .db import get_db
 from .directory import group_pantries, neighborhoods
+from .cli import MIN_PASSWORD
 from .models import ROLE_USER, STATUS_SAVED, WEEKDAYS, AuthSession, Pantry, Sheet, User
 from .web import render
 
@@ -15,6 +16,10 @@ router = APIRouter()
 
 @router.get("/dashboard")
 def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return dashboard_page(request, db, user)
+
+
+def dashboard_page(request: Request, db: Session, user: User, status_code: int = 200, **ctx):
     mine = select(func.count()).select_from(Sheet).where(Sheet.owner_id == user.id, Sheet.status == STATUS_SAVED)
     recent = db.scalars(
         select(Sheet)
@@ -47,7 +52,10 @@ def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depe
         stats["volunteers"] = len(volunteers)
         stats["online"] = sum(1 for t in team if t["online"])
         stats["team_sheets"] = sum(t["sheets"] for t in team)
-    return render(request, "dashboard.html", user=user, active="dashboard", stats=stats, recent=recent, team=team)
+    return render(
+        request, "dashboard.html", user=user, active="dashboard", stats=stats, recent=recent, team=team,
+        min_password=MIN_PASSWORD, status_code=status_code, **ctx,
+    )
 
 
 @router.get("/directory")

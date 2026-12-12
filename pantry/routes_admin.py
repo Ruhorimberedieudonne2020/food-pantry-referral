@@ -51,25 +51,29 @@ def create_user(
     contact: str = Form(""),
     password: str = Form(""),
     confirm: str = Form(""),
+    next: str = Form("/admin/users"),
     db: Session = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
+    # Only two places open this form; anything else falls back to Accounts.
+    back = "/dashboard" if next == "/dashboard" else "/admin/users"
+
+    def form_error(message, **extra):
+        if back == "/dashboard":
+            from .routes_pages import dashboard_page
+            return dashboard_page(request, db, admin, status_code=400, error=message, **extra)
+        return _users_page(request, db, admin, error=message, status_code=400, **extra)
+
     full_name, contact_clean, error = validate_profile(full_name, contact)
     username, account_error = validate_new_account(username, password, confirm)
     error = error or account_error
     if error:
-        return _users_page(
-            request, db, admin, error=error, status_code=400,
-            new={"full_name": full_name, "username": username, "contact": contact},
-        )
+        return form_error(error, new={"full_name": full_name, "username": username, "contact": contact})
 
     # Usernames are unique (case-insensitive): check first for a clear
     # message; the database's unique indexes are the final guarantee.
     if db.scalar(select(User.id).where(func.lower(User.username) == username)):
-        return _users_page(
-            request, db, admin, error=_taken(username), status_code=400,
-            new={"full_name": full_name, "username": username, "contact": contact},
-        )
+        return form_error(_taken(username), new={"full_name": full_name, "username": username, "contact": contact})
 
     # The admin page only creates regular accounts; the single admin is
     # created by the one-time CLI command.
@@ -82,9 +86,9 @@ def create_user(
     except IntegrityError:
         db.rollback()
         # Do not describe the existing record.
-        return _users_page(request, db, admin, error=_taken(username), status_code=400)
+        return form_error(_taken(username), new={"full_name": full_name, "username": username, "contact": contact})
 
-    return RedirectResponse("/admin/users?msg=user-created", status_code=303)
+    return RedirectResponse(f"{back}?msg=user-created", status_code=303)
 
 
 def _regular_user_or_error(request, db, admin, user_id):

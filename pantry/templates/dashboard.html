@@ -12,7 +12,7 @@
     {% endif %}
   </div>
   <div class="head-actions">
-    {% if user.is_admin %}<a href="/admin/users#new-volunteer" class="btn btn-secondary btn-lg">{{ icon('users') }}<span class="label">Add volunteer</span></a>{% endif %}
+    {% if user.is_admin %}<button type="button" class="btn btn-secondary btn-lg" data-dialog-open="new-volunteer">{{ icon('users') }}<span class="label">Add volunteer</span></button>{% endif %}
     <a href="/referrals" class="btn btn-primary btn-lg">{{ icon('plus') }}<span class="label">New referral</span></a>
   </div>
 </div>
@@ -41,7 +41,7 @@
   <section class="card">
     <div class="card-head"><h2>{{ icon('shield', 'icon icon-sm') }} Admin tasks</h2></div>
     <ul class="task-list">
-      <li><span class="task-icon">{{ icon('plus') }}</span><div><strong>Add a volunteer</strong><p>Full name, username, optional contact, and a first password. Tell them the password in person.</p></div><a class="btn btn-secondary btn-sm" href="/admin/users#new-volunteer">Add</a></li>
+      <li><span class="task-icon">{{ icon('plus') }}</span><div><strong>Add a volunteer</strong><p>Full name, username, optional contact, and a first password. Tell them the password in person.</p></div><button type="button" class="btn btn-secondary btn-sm" data-dialog-open="new-volunteer">Add</button></li>
       <li><span class="task-icon">{{ icon('edit') }}</span><div><strong>Edit a volunteer's details</strong><p>Fix a name or contact. Usernames never change.</p></div><a class="btn btn-secondary btn-sm" href="/admin/users#team">Open</a></li>
       <li><span class="task-icon">{{ icon('key') }}</span><div><strong>Reset a forgotten password</strong><p>Set a new one (or generate it). They are signed out on every device.</p></div><a class="btn btn-secondary btn-sm" href="/admin/users#team">Open</a></li>
       <li><span class="task-icon task-danger">{{ icon('trash') }}</span><div><strong>Remove a volunteer who left</strong><p>Deletes the account, its saved sheets, and its sessions. Their open browser loses access at once.</p></div><a class="btn btn-secondary btn-sm" href="/admin/users#team">Open</a></li>
@@ -72,7 +72,7 @@
       {{ icon('users', 'icon icon-xl') }}
       <p><strong>No volunteers yet.</strong></p>
       <p class="muted">Create the first volunteer account, then sign in as them in a separate browser.</p>
-      <a href="/admin/users#new-volunteer" class="btn btn-secondary">Add a volunteer</a>
+      <button type="button" class="btn btn-secondary" data-dialog-open="new-volunteer">Add a volunteer</button>
     </div>
     {% endif %}
   </section>
@@ -137,4 +137,5 @@
     </ol>
   </section>
 </div>
+{% if user.is_admin %}{% set next_page = "/dashboard" %}{% include "_new_volunteer_dialog.html" %}{% endif %}
 {% endblock %}

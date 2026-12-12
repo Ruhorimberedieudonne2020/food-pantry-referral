@@ -152,3 +152,22 @@ def test_accounts_page_has_one_add_button_and_a_new_volunteer_dialog(admin):
     assert r.status_code == 400
     assert 'aria-labelledby="new-volunteer-title" data-open-on-load' in r.text   # reopens
     assert 'value="Ana Ruiz"' in r.text and 'value="ana"' in r.text               # keeps input
+
+
+def test_add_volunteer_from_dashboard_stays_on_dashboard(admin):
+    """The dashboard opens the New volunteer dialog in place; creating, or a
+    mistake, keeps the admin on the dashboard. Unknown "next" values fall back."""
+    page = admin.get("/dashboard").text
+    assert '<dialog class="modal" id="new-volunteer"' in page and 'name="next" value="/dashboard"' in page
+    assert 'href="/admin/users#new-volunteer"' not in page
+
+    form = {"full_name": "Ana Ruiz", "username": "ana", "contact": "", "password": "ana-pass-1", "confirm": "ana-pass-1"}
+    ok = admin.post("/admin/users", data={**form, "next": "/dashboard"})
+    assert ok.status_code == 303 and ok.headers["location"] == "/dashboard?msg=user-created"
+
+    taken = admin.post("/admin/users", data={**form, "next": "/dashboard"})
+    assert taken.status_code == 400 and "Welcome back" in taken.text            # still the dashboard
+    assert 'aria-labelledby="new-volunteer-title" data-open-on-load' in taken.text and "already taken" in taken.text
+
+    elsewhere = admin.post("/admin/users", data={**form, "username": "ben", "next": "https://evil.example"})
+    assert elsewhere.headers["location"] == "/admin/users?msg=user-created"
