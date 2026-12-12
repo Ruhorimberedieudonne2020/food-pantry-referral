@@ -133,7 +133,7 @@ All three use AWS free-tier resources. The model server needs 8 GiB of memory, b
 | Everyone | Sign in with a username and password; log out from any page; **change your own password** (current password required, 8+ characters; other signed-in browsers are signed out); **edit your own details** (full name, optional contact). All of this is on one **Settings** page in the main navigation, which also lists your **signed-in devices** (browser and system, this device marked) with **Sign out all other devices** |
 | Volunteers | **Dashboard** with saved-sheet count and recent sheets · **New referral** with progress indicator · draft sheet beside the directory rows with **automatic checks** · **Save / Discard** · **Saved sheets** with search, neighborhood filter, delete · **Print** a clean sheet to hand over · read-only **Directory** |
 | Administrator | Own **dashboard**: volunteer count, volunteers signed in now, sheets saved by volunteers (counts only, never content), an **Admin tasks** list with a button for each task, and **Team at a glance** (name, sheets, last sign-in). **Accounts** page: create volunteers with a **full name** (required), username, and **optional contact phone or email** (checked for format, visible only to the admin and the account owner); **edit** a volunteer's details; edit and password reset open in a centered dialog (bottom sheet on phones) with a strong-password **Generate** button and **Show**; **reset a volunteer's password** (signs them out everywhere), delete volunteers (their sheets and sessions go too), see each account's saved sheets and last sign-in. Every admin action is enforced on the server with `require_admin` |
-| Everyone | **Help assistant**: a round *Need help?* button on every page opens a chat panel (bottom sheet on phones) with suggested questions for your role. Common how-to questions (write, save, print, find a sheet, change password, sign out devices, and for the admin: add, edit, reset, remove volunteers) are answered instantly from a built-in **help guide**, so the answer is always correct. Any other question goes to the private vLLM model with a role-aware guide, and the answer is labelled *AI answer · may be wrong*. Also a full **Assistant** page in the menu. Requires a signed-in session; the browser never sees the model endpoint or key. Each user's conversation is **saved to their account** (only they can see it), reloads when they come back, and can be removed with **Clear history**; deleting a user deletes it |
+| Everyone | **Help assistant**: a round *Need help?* button on every page opens a chat panel (bottom sheet on phones) with suggested questions for your role. Common how-to questions (write, save, print, find a sheet, change password, sign out devices, and for the admin: add, edit, reset, remove volunteers) are answered instantly from a built-in **help guide**, so the answer is always correct. Any other question goes to the private vLLM model with a role-aware guide, and the answer is labelled *AI answer · may be wrong*. Also a full-page view at `/chat`, opened from the arrow in the chat panel. Requires a signed-in session; the browser never sees the model endpoint or key. Each user's conversation is **saved to their account** (only they can see it), reloads when they come back, and can be removed with **Clear history**; deleting a user deletes it |
 
 **Responsive layout.** One stylesheet, no framework. Page width, spacing, and text size scale with the screen (CSS `clamp()`), up to a 1440 px page on large monitors. Below 1080 px the navigation shows icons only and side panels move under the main content. Below 760 px it becomes a tab bar with short labels, forms become one column, and tables turn into labelled cards so nothing scrolls sideways. Checked at 1920, 1440, 1024, 820, and 390 px wide.
 
@@ -200,38 +200,46 @@ Screenshots of the current design are in [docs/screenshots/ui/](docs/screenshots
 ## Architecture
 
 ```
-                         Internet
-                            │  HTTP (80)   ← the ONLY endpoint a user can reach
+                        Internet (browser: desktop or phone)
+                            │  HTTP :80   ← the ONLY endpoint a user can reach
                             ▼
- ┌──────────────────────────── AWS VPC ───────────────────────────────────┐
- │                                                                        │
- │   EC2 t3.micro  ─ "app host"                                           │
- │   ┌─────────────────────────────────────────────┐                      │
- │   │ Nginx :80 → Uvicorn 127.0.0.1:8000 → FastAPI│                      │
- │   │  • GET/POST /login, POST /logout            │                      │
- │   │  • GET/POST /referrals, /sheets/{id}[/save|/discard] │             │
- │   │  • GET/POST /admin/users[/{id}/delete] (admin only)  │             │
- │   │  • CLI: python -m pantry.cli create-admin   │                      │
- │   └──────────────┬──────────────────┬───────────┘                      │
- │                  │ SQL (5432)       │ HTTP POST /v1/chat/completions   │
- │                  │ private IP       │ (8000), private IP, API key      │
- │                  ▼                  ▼                                  │
- │   RDS PostgreSQL db.t4g.micro     EC2 m7i-flex.large ─ "model host"    │
- │   Publicly accessible: No         vLLM (CPU) serving                   │
- │   SG: 5432 from app SG only       Qwen/Qwen2.5-0.5B-Instruct           │
- │   tables: users, sessions,        SG: 8000 (and 22) from app SG only   │
- │   pantries, sheets                no inbound rule from the internet    │
- └────────────────────────────────────────────────────────────────────────┘
+ ┌──────────────────────────────── AWS VPC (us-east-1) ──────────────────────────────────┐
+ │                                                                                       │
+ │  EC2 t3.micro ─ "app host" (public IP, SG: 80 from anywhere, 22 from my IP)           │
+ │  ┌─────────────────────────────────────────────────────────────────────────────────┐  │
+ │  │ Nginx :80 ──► Uvicorn 127.0.0.1:8000 (2 workers, systemd "pantry") ──► FastAPI  │  │
+ │  │   Pages a user can open (all need a session cookie except /login):              │  │
+ │  │   • /login, /logout                    • /dashboard, /directory                 │  │
+ │  │   • /referrals  (POST writes a sheet)  • /sheets, /sheets/{id}[/save|/discard]  │  │
+ │  │   • /account (Settings: profile, password, devices)                             │  │
+ │  │   • /chat, /chat/history, /chat/clear  (help assistant)                         │  │
+ │  │   • /session/status, /session/ping, /session/end  (inactivity timeout)          │  │
+ │  │   • /admin/users[...]  (admin only; everyone else gets 403)                     │  │
+ │  │   On the host only, not on the web:  python -m pantry.cli create-admin          │  │
+ │  └───────────────┬──────────────────────────────────────┬──────────────────────────┘  │
+ │                  │ SQL :5432, private IP                │ POST /v1/chat/completions   │
+ │                  │                                      │ :8000, private IP, API key  │
+ │                  ▼                                      ▼                             │
+ │  RDS PostgreSQL db.t4g.micro                  EC2 m7i-flex.large ─ "model host"       │
+ │  Publicly accessible: No                      Docker: vLLM (CPU) serving              │
+ │  SG: 5432 from the app SG only                Qwen/Qwen2.5-0.5B-Instruct              │
+ │  tables: users, sessions, pantries,           SG: 8000 and 22 from the app SG only;   │
+ │  sheets, chat_messages                        no inbound rule from the internet       │
+ └───────────────────────────────────────────────────────────────────────────────────────┘
 ```
+
+**Who can reach what.** From the internet, only port 80 on the app host. The database and the model server have private addresses only, and their security groups accept traffic from the app host alone. The browser never sees the model's address or key: every model call is made by the app on the server.
 
 **One referral request, end to end:**
 
-1. The browser sends `POST /referrals` with the session cookie to Nginx on the app host.
-2. FastAPI hashes the cookie token and looks up the session and user in **RDS** (`get_current_user`). Without a valid session it returns 401.
-3. A SQL filter over `pantries` in **RDS** keeps the matching rows.
-4. The kept rows go to **vLLM** at `http://<VLLM_PRIVATE_IP>:8000/v1/chat/completions`. The request is timed and logged.
+1. The browser sends `POST /referrals` with the session cookie to Nginx on the app host, which passes it to FastAPI.
+2. FastAPI hashes the cookie token and looks up the session and user in **RDS** (`get_current_user`). Without a valid, unexpired, recently active session it returns 401 (pages redirect to `/login`).
+3. A SQL filter over `pantries` in **RDS** keeps only the rows in that area that are open in that time window. The model never chooses pantries.
+4. Each kept row goes to **vLLM** at `http://<VLLM_PRIVATE_IP>:8000/v1/chat/completions`, one request per pantry, sent at the same time. The app checks each paragraph and asks once more if one dropped the name, address, phone, or opening time. The request is timed and logged (`vllm_request ... latency_ms=...`).
 5. The draft is stored in `sheets` in **RDS** with `owner_id`. The page shows the draft, the kept rows, and the automatic checks.
-6. **Save** sets `status = 'saved'`. **Discard** deletes the draft.
+6. **Save** sets `status = 'saved'`; **Discard** deletes the draft. Every sheet route checks that the signed-in user owns the sheet.
+
+**One help-assistant message:** `POST /chat` checks the session in **RDS**, stores the message in `chat_messages`, answers from the built-in help guide or sends the user's last 12 messages to **vLLM**, stores the reply, and returns the conversation.
 
 ## Code layout
 
@@ -329,7 +337,7 @@ COOKIE_SECURE=false        # true only if you add HTTPS
    bash deploy/app/setup_app_host.sh   # installs, creates tables, seeds, starts systemd + Nginx
    ```
 
-3. To update a running host: `git pull`, then `.venv/bin/python -m pantry.cli init-db` (it creates missing tables and adds columns introduced later, such as `users.full_name`, `users.contact`, `sessions.device`, and `sessions.last_seen_at`, and new tables such as `chat_messages`, keeping existing rows), then `sudo systemctl restart pantry`.
+3. To update a running host: `git pull`, then `.venv/bin/python -m pantry.cli init-db` (it creates missing tables and adds columns introduced later, such as `users.full_name`, `users.contact`, `sessions.device`, and `sessions.last_seen_at`, and new tables such as `chat_messages`, keeping existing rows), then `sudo systemctl restart pantry`. If `pantry/seed_directory.json` changed, also run `.venv/bin/python -m pantry.cli seed-directory` to reload the pantry list (saved sheets keep their text).
 
 ### 5. Set up the initial admin (one-time)
 
@@ -343,7 +351,7 @@ The command prompts for a username and a password, typed twice. It saves the acc
 
 ### 6. Run the workflow
 
-1. Open `http://<APP_PUBLIC_IP>/` and sign in as the admin. Create a volunteer account under **Accounts**.
+1. Open `http://<APP_PUBLIC_IP>/` and sign in as the admin. Click **Add volunteer** (on the Dashboard or the Accounts page) and create a volunteer account.
 2. In a separate browser session (a private window), sign in as the volunteer. Choose Northwest DC, Monday, 09:00–23:59 and press **Write referral sheet**. Check the draft against the rows and checks shown, then press **Save sheet**.
 3. App logs, including the vLLM timing line: `sudo journalctl -u pantry -f`.
 
@@ -357,8 +365,10 @@ aws rds stop-db-instance --db-instance-identifier <DB_INSTANCE_ID>   # RDS resta
 # Tear down completely when the project is graded:
 aws ec2 terminate-instances --instance-ids <APP_INSTANCE_ID> <VLLM_INSTANCE_ID>
 aws rds delete-db-instance --db-instance-identifier <DB_INSTANCE_ID> --skip-final-snapshot
-# Then delete leftover EBS volumes, snapshots, and Elastic IPs in the console.
+# Then delete leftover EBS volumes, snapshots, Elastic IPs, and the three security groups in the console.
 ```
+
+Stopping the app host gives it a new public IP when it starts again (no Elastic IP is attached), so use the new address in the browser and in your SSH settings.
 
 ---
 
@@ -407,6 +417,20 @@ INFO pantry.llm vllm_request model=Qwen/Qwen2.5-0.5B-Instruct rows=2 calls=2 lat
 | Elapsed time | **11.7 s** for the 2-pantry sheet (2 concurrent calls); 9.9 s for a 1-pantry sheet |
 | Tokens | 751 prompt + 122 completion |
 | For comparison | The database steps of a request (session/user lookup plus directory filter) take **1.7 ms** (median of 20) |
+
+**Re-measured with the real DMV directory** (December 11, 2026, on the app host against the deployed vLLM and RDS):
+
+```
+vllm_request model=Qwen/Qwen2.5-0.5B-Instruct rows=2 calls=2 latency_ms=14266 prompt_tokens=832 completion_tokens=160
+vllm_request model=Qwen/Qwen2.5-0.5B-Instruct rows=5 calls=5 latency_ms=22262 prompt_tokens=2165 completion_tokens=484
+```
+
+| Sheet | Pantries (vLLM calls) | Elapsed | Tokens | Failed checks |
+|---|---|---|---|---|
+| Northwest DC, Monday | 2 | **14.3 s** | 832 + 160 | 0 |
+| Arlington, VA, Wednesday | 5 | **22.3 s** | 2,165 + 484 | 0 |
+
+The directory filter in RDS took **1.4 ms** (median of 5). Real entries are longer than the made-up ones (full addresses, eligibility notes), so each sheet takes a few seconds more, but five pantries sent at the same time take well under five times as long as one, because vLLM batches the concurrent calls.
 
 **Measured revision:** the first deployed version sent one prompt for the whole sheet. On the same hardware it took **27.3 s** (361 + 160 tokens). It sometimes invented entries, and once ran to the 400-token limit (68 s). The current version has the app write the header, numbering, and date line, and asks the model for one paragraph per pantry, sent concurrently. It took 11.7 s and passed all checks in every test run. Details are in [docs/deployment-evidence.md](docs/deployment-evidence.md).
 

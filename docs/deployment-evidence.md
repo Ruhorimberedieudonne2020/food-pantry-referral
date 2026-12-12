@@ -173,3 +173,15 @@ December 11, 2026, times UTC, from `journalctl -u pantry` on the app host and SQ
 21:16:42  GET /sheets/5 303 -> GET /login 200   (open tab of the deleted user)
 21:16:59  POST /login 401 Unauthorized         (deleted credentials)
 ```
+
+## Measurement with the real DMV directory
+
+December 11, 2026, run on the app host with the app's own `find_matches` and `generate_sheet` (no sheet saved):
+
+```
+vllm_request model=Qwen/Qwen2.5-0.5B-Instruct rows=2 calls=2 latency_ms=14266 prompt_tokens=832 completion_tokens=160
+vllm_request model=Qwen/Qwen2.5-0.5B-Instruct rows=5 calls=5 latency_ms=22262 prompt_tokens=2165 completion_tokens=484
+DB directory filter median ms: 1.4
+RESULT Northwest DC Monday 2 pantries 14266 ms 832 + 160 tokens; failed checks: 0
+RESULT Arlington, VA Wednesday 5 pantries 22262 ms 2165 + 484 tokens; failed checks: 0
+```
