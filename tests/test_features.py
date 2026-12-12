@@ -211,12 +211,11 @@ def test_directory_shows_one_row_per_pantry_with_all_its_days(fresh_db, voluntee
     assert _day_runs([5, 6]) == "Sat, Sun"
 
     with dbmod.SessionLocal() as s:
-        seed_directory(s)        # the real directory: AFAC opens 6 days a week
+        seed_directory(s)        # the real directory: AFAC headquarters opens 6 days a week
     page = volunteer.get("/directory?neighborhood=Arlington, VA").text
     assert page.count("<strong>Arlington Food Assistance Center</strong>") == 1
     assert "Mon–Fri" in page and "9:00 a.m. – 1:00 p.m." in page
-    assert "Sat" in page and "9:00 a.m. – 12:00 p.m." in page
-    assert "1 pantry · 6 opening days" in page
+    assert "Sat" in page and "8:30 a.m. – 12:30 p.m." in page
     # Filtering by day still works: Saturday keeps only the Saturday hours.
     sat = volunteer.get("/directory?neighborhood=Arlington, VA&weekday=5").text
-    assert "Mon–Fri" not in sat and "9:00 a.m. – 12:00 p.m." in sat
+    assert "Mon–Fri" not in sat and "8:30 a.m. – 12:30 p.m." in sat

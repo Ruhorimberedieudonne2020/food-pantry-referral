@@ -38,14 +38,14 @@ SYSTEM_PROMPT = (
 # Two worked examples (made-up pantries) steer the small model to the format.
 _EXAMPLES = [
     (
-        "Elm Park Pantry | Friday 2:00 p.m. to 4:00 p.m. | 7 Elm Road | 202-555-0001 | "
+        "Elm Park Pantry | Friday 2:00 p.m. to 4:00 p.m. | 7 Elm Road | Call 202-555-0001. | "
         "Bring a photo ID | Use the main door",
         "Elm Park Pantry: Friday, 2:00 p.m. to 4:00 p.m., at 7 Elm Road. Call 202-555-0001. "
         "Bring a photo ID. Use the main door.",
     ),
     (
         "Oak Hill Food Closet | Sunday 9:00 a.m. to 11:00 a.m. | 52 Oak Hill Drive (church hall) | "
-        "202-555-0002 | No ID needed; bring a bag | Knock at the green door",
+        "Call 202-555-0002. | No ID needed; bring a bag | Knock at the green door",
         "Oak Hill Food Closet: Sunday, 9:00 a.m. to 11:00 a.m., at 52 Oak Hill Drive (church hall). "
         "Call 202-555-0002. No ID is needed; bring a bag. Knock at the green door.",
     ),
@@ -68,7 +68,7 @@ class SheetGenerator(Protocol):
 def row_facts(r: Pantry) -> str:
     return (
         f"{r.name} | {r.day_name} {fmt_time(r.opens_at)} to {fmt_time(r.closes_at)} | "
-        f"{r.address} | {r.phone} | {r.what_to_bring} | {r.pickup_note}"
+        f"{r.address} | Call {r.phone}. | {r.what_to_bring} | {r.pickup_note}"
     )
 
 
