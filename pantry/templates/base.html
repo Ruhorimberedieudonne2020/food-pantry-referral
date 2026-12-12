@@ -98,6 +98,16 @@
 {% endif %}
 
   <script>
+    // Required fields: a red * after the label of every input, select, or text box marked required.
+    document.querySelectorAll('input[required], select[required], textarea[required]').forEach(function (el) {
+      if (!el.id) return;
+      var label = document.querySelector('label[for="' + el.id + '"]');
+      if (!label || label.querySelector('.req')) return;
+      var star = document.createElement('span');
+      star.className = 'req'; star.textContent = '*'; star.setAttribute('aria-hidden', 'true');
+      label.appendChild(star);
+      label.title = 'Required';
+    });
     // Menu button (small screens): opens the full menu under the top bar; closes on a choice, Esc, or a click outside.
     (function () {
       var btn = document.getElementById('menu-btn'), menu = document.getElementById('main-menu');

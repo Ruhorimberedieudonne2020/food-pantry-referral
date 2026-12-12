@@ -646,3 +646,6 @@ body.chat-open .chat-fab { transform: scale(.9); opacity: .0; pointer-events: no
   .navbar a .show-phone { display: none; }
 }
 @media (max-width: 760px) { .toast-wrap { bottom: 20px; } }
+
+/* Required fields: red asterisk after the label (added by the script in base.html) */
+.req { color: var(--cua-red); font-weight: 700; margin-left: 3px; }
