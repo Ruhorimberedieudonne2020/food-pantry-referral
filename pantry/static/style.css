@@ -90,6 +90,12 @@ form.inline { display: inline; margin: 0; }
 .userchip-text { display: flex; flex-direction: column; line-height: 1.15; }
 .userchip-text strong { font-size: .85rem; }
 .userchip-text small { font-size: .72rem; color: var(--muted); }
+.topclock { display: flex; align-items: center; gap: 8px; padding: 4px 10px; color: var(--muted); }
+.topclock .icon { color: var(--brand-600); }
+.topclock-text { display: flex; flex-direction: column; line-height: 1.15; text-align: right; }
+.topclock-text strong { font-size: .85rem; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.topclock-text small { font-size: .72rem; }
+@media (max-width: 760px) { .topclock .icon, .topclock-text small { display: none; } .topclock { padding: 4px 6px; } }
 .avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-100); color: var(--brand-800); font-weight: 700; font-size: .85rem; }
 .avatar-sm { width: 30px; height: 30px; font-size: .8rem; }
 

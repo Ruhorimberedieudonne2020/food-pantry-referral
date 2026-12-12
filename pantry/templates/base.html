@@ -18,6 +18,12 @@
           <span class="brand-text"><strong>Pantry Referral Guide</strong><small>Campus food-security desk</small></span>
         </a>
         <div class="topbar-actions">
+          {# Current date and time, filled in and kept up to date by the script below (the browser's own clock and time zone). #}
+          <div class="topclock" id="topclock" aria-label="Current date and time">
+            {{ icon('clock', 'icon icon-sm') }}
+            <span class="topclock-text"><strong data-clock-time></strong><small data-clock-date></small></span>
+          </div>
+          <span class="topbar-sep hide-phone" aria-hidden="true"></span>
           <a href="/account" class="userchip {{ 'active' if active == 'account' }}" title="Settings">
             <span class="avatar">{{ user.display_name[:1]|upper }}</span>
             <span class="userchip-text"><strong>{{ user.display_name }}</strong><small>{{ 'Administrator' if user.is_admin else 'Volunteer' }}</small></span>
@@ -88,6 +94,20 @@
 {% endif %}
 
   <script>
+    // Top-bar clock: "6:42 p.m." over "Friday, December 11, 2026", updated every few seconds.
+    (function () {
+      var box = document.getElementById('topclock');
+      if (!box) return;
+      var t = box.querySelector('[data-clock-time]'), d = box.querySelector('[data-clock-date]');
+      function tick() {
+        var now = new Date();
+        var h = now.getHours(), m = now.getMinutes();
+        t.textContent = ((h % 12) || 12) + ':' + (m < 10 ? '0' : '') + m + (h < 12 ? ' a.m.' : ' p.m.');
+        d.textContent = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+        box.setAttribute('title', now.toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'short' }));
+      }
+      tick(); setInterval(tick, 5000);
+    })();
     // Long-running forms: disable the button and show progress so nobody double-submits.
     document.querySelectorAll('form[data-loading]').forEach(function (form) {
       form.addEventListener('submit', function () {
