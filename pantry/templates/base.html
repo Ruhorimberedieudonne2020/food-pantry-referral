@@ -13,6 +13,7 @@
   <header class="appbar">
     <div class="topbar">
       <div class="topbar-inner">
+        <button type="button" class="icon-btn menu-btn" id="menu-btn" aria-controls="main-menu" aria-expanded="false" aria-label="Open menu" title="Menu">{{ icon('menu') }}</button>
         <a class="brand" href="/dashboard">
           <span class="brand-mark">{{ icon('leaf') }}</span>
           <span class="brand-text"><strong>Pantry Referral Guide</strong><small>Campus food-security desk</small></span>
@@ -20,7 +21,6 @@
         <div class="topbar-actions">
           {# Current date and time, filled in and kept up to date by the script below (the browser's own clock and time zone). #}
           <div class="topclock" id="topclock" aria-label="Current date and time">
-            {{ icon('clock', 'icon icon-sm') }}
             <span class="topclock-text"><strong data-clock-time></strong><small data-clock-date></small></span>
           </div>
           <span class="topbar-sep hide-phone" aria-hidden="true"></span>
@@ -35,7 +35,7 @@
         </div>
       </div>
     </div>
-    <nav class="navbar" aria-label="Main">
+    <nav class="navbar" id="main-menu" aria-label="Main">
       <div class="navbar-inner">
         <a href="/dashboard" class="{{ 'active' if active == 'dashboard' }}">{{ icon('home') }}<span>Dashboard</span></a>
         <a href="/referrals" class="{{ 'active' if active == 'new' }}">{{ icon('plus') }}<span>New<span class="hide-phone"> referral</span></span></a>
@@ -98,6 +98,21 @@
 {% endif %}
 
   <script>
+    // Menu button (small screens): opens the full menu under the top bar; closes on a choice, Esc, or a click outside.
+    (function () {
+      var btn = document.getElementById('menu-btn'), menu = document.getElementById('main-menu');
+      if (!btn || !menu) return;
+      function set(open) {
+        document.body.classList.toggle('menu-open', open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+      }
+      btn.addEventListener('click', function (e) { e.stopPropagation(); set(!document.body.classList.contains('menu-open')); });
+      menu.addEventListener('click', function (e) { if (e.target.closest('a')) set(false); });
+      document.addEventListener('click', function (e) { if (!menu.contains(e.target)) set(false); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') set(false); });
+      window.addEventListener('resize', function () { if (window.innerWidth > 960) set(false); });
+    })();
     // Toast: close button, auto-hide for success, and drop ?msg= from the address so a reload doesn't repeat it.
     (function () {
       document.querySelectorAll('[data-toast]').forEach(function (t) {
