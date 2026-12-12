@@ -1,6 +1,6 @@
 # Deployment evidence (AWS us-east-1, December 11, 2026)
 
-Raw results recorded while deploying and testing. Screenshots are in [screenshots/](screenshots/).
+Raw results recorded while deploying and testing. Screenshots of the first run are in [screenshots/first-run/](screenshots/first-run/) (original design and sample pantries, taken before the redesign).
 
 ## Resources
 

@@ -167,7 +167,7 @@ The directory is seed data. The prototype does not scrape pantry websites, send 
 
 ### Interface
 
-Screenshots of the current design are in [docs/screenshots/ui/](docs/screenshots/ui/). They come from a local run of this same code on a throwaway SQLite database loaded with the real DMV pantry directory. The sheet in screenshot 04 (Northwest DC, Monday) is real output from the private vLLM server on AWS, reached through an SSH tunnel. The AWS deployment checks below have their own screenshots in [docs/screenshots/](docs/screenshots/), taken in the browser before the redesign.
+Screenshots of the current design are in [docs/screenshots/ui/](docs/screenshots/ui/). They come from a local run of this same code on a throwaway SQLite database loaded with the real DMV pantry directory. The sheet in screenshot 04 (Northwest DC, Monday) is real output from the private vLLM server on AWS, reached through an SSH tunnel. The AWS deployment checks below have their own screenshots in [docs/screenshots/first-run/](docs/screenshots/first-run/): browser captures from the live server during the first run on the morning of December 11, 2026, so they show the original design and the made-up sample pantries used at that time.
 
 | Volunteer: generated draft with automatic checks | Administrator: accounts |
 |---|---|
@@ -274,7 +274,7 @@ python -m pantry.cli init-db
 python -m pantry.cli seed-directory
 python -m pantry.cli create-admin
 uvicorn pantry.main:app --reload     # open http://127.0.0.1:8000
-python -m pytest -q                  # 84 tests, uses a fake model
+python -m pytest -q                  # 90 tests, uses a fake model
 ```
 
 Generating a sheet locally needs a reachable vLLM server in `VLLM_BASE_URL`. Everything else works without one.
@@ -375,7 +375,7 @@ Stopping the app host gives it a new public IP when it starts again (no Elastic 
 
 ## Deployment checks
 
-All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). Screenshots are in [docs/screenshots/](docs/screenshots/). Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 84 tests) covers the same steps on SQLite and PostgreSQL.
+All checks below were run on the deployed system on **December 11, 2026** (app at `http://54.159.31.189`). The first run's screenshots (numbered as in the table) are in [docs/screenshots/first-run/](docs/screenshots/first-run/); they were taken before the redesign and the switch to real pantry data, so they show the original look and the made-up sample pantries. The re-run on the final version further down is documented with server logs and database checks. Raw command output and server log lines are in [docs/deployment-evidence.md](docs/deployment-evidence.md). The local test suite (`python -m pytest -q`, 90 tests) covers the same steps on SQLite and PostgreSQL.
 
 | # | Check | Expected | Result on AWS |
 |---|---|---|---|
