@@ -190,6 +190,7 @@ Screenshots of the current design are in [docs/screenshots/ui/](docs/screenshots
 | 26, 27 | Help assistant: [desktop, guide answer and AI answer](docs/screenshots/ui/ui-26-help-assistant-desktop.png), [phone with suggested questions](docs/screenshots/ui/ui-27-help-assistant-phone.png) |
 | 30, 31 | [Inactivity warning with Stay signed in](docs/screenshots/ui/ui-30-inactivity-warning.png), [login page after the timeout (test run with a 3-minute limit)](docs/screenshots/ui/ui-31-signed-out-after-inactivity.png) |
 | 28, 29 | [Assistant page with saved history](docs/screenshots/ui/ui-28-assistant-page-saved-history.png), [on a phone](docs/screenshots/ui/ui-29-assistant-page-phone.png) |
+| 32, 33 | [Phone menu opened from the menu button](docs/screenshots/ui/ui-32-phone-menu-open.png), [Settings, Password tab](docs/screenshots/ui/ui-33-settings-password-tab.png) |
 | 18, 19 | [Tablet (820 px) saved sheet](docs/screenshots/ui/ui-18-tablet-saved-sheet.png), [large desktop (1920 px) dashboard](docs/screenshots/ui/ui-19-large-desktop-dashboard.png) |
 | 12 | [No pantry open in the window: no model request is sent](docs/screenshots/ui/ui-12-no-pantry-open-message.png) |
 | 13, 14 | [New volunteer form with name and contact](docs/screenshots/ui/ui-13-new-volunteer-form-filled.png), [admin edits a volunteer's details](docs/screenshots/ui/ui-14-admin-edit-volunteer-details.png) |
