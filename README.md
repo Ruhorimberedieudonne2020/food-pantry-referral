@@ -427,6 +427,16 @@ INFO pantry.llm vllm_request model=Qwen/Qwen2.5-0.5B-Instruct rows=2 calls=2 lat
 
 ---
 
+## Future work
+
+The prototype keeps the two roles the assignment asks for: one administrator, created once on the server with `create-admin`, and volunteers, whom only the administrator can add. A real campus desk would likely need three more roles, each limited to its own job and checked on the server like the admin role is today:
+
+- **Directory editor** (most needed). Pantry hours, phone numbers, and notes change often. Today they are updated by editing [pantry/seed_directory.json](pantry/seed_directory.json) and running `python -m pantry.cli seed-directory` on the server. A directory editor could update a pantry inside the app, with each change recorded and the "last checked" date set automatically.
+- **Shift lead or coordinator.** Adds volunteers and resets their passwords during a shift, but cannot change the administrator account. The desk would no longer depend on one person when a volunteer forgets a password.
+- **Read-only viewer.** Sees the dashboard counts and the team list but changes nothing. Useful for a supervisor or someone reviewing the program.
+
+Other steps for real use: store monthly schedules (for example, "third Saturday"), so the many pantries that open once or twice a month can be included; confirm each pantry's hours with the pantry every semester; and put the app behind HTTPS with a domain name before anyone outside the class uses it.
+
 ## AI use disclosure
 
 - **Claude (Anthropic) via Claude Code** checked the proposal against the assignment requirements. It found a contradiction in the save step, unclear free-tier sizing, an unnamed database, and a thin model role. It then revised the proposal PDF and drafted this README, including the architecture sketch and deployment outline.
