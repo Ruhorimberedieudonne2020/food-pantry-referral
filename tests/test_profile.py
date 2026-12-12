@@ -171,3 +171,37 @@ def test_add_volunteer_from_dashboard_stays_on_dashboard(admin):
 
     elsewhere = admin.post("/admin/users", data={**form, "username": "ben", "next": "https://evil.example"})
     assert elsewhere.headers["location"] == "/admin/users?msg=user-created"
+
+
+def test_team_list_scales_with_search_filters_and_pages(admin):
+    """With many volunteers the Accounts page shows 20 per page, searches by
+    name/username/contact, filters, and returns to the same view after an action."""
+    from pantry import db as dbmod
+    from pantry.models import User
+    from pantry.security import hash_password
+
+    h = hash_password("vol-pass-123")
+    with dbmod.SessionLocal() as s:
+        for i in range(1, 46):
+            s.add(User(username=f"v{i:02d}", full_name=f"Volunteer {i:02d}", password_hash=h, role="user",
+                       contact="202-555-0199" if i == 37 else None))
+        s.commit()
+
+    page1 = admin.get("/admin/users").text
+    assert "Showing 1–20 of 46" in page1 and page1.count('data-dialog-open="edit-') == 19   # 20 rows: you plus 19 volunteers
+    page3 = admin.get("/admin/users?page=3").text
+    assert "Showing 41–46 of 46" in page3
+    assert "Showing 1–1 of 1" in admin.get("/admin/users?q=555-0199").text          # search by contact
+    assert "Volunteer 37" in admin.get("/admin/users?q=volunteer 37").text
+    never = admin.get("/admin/users?show=never").text
+    assert "Showing 1–20 of 45" in never and "(you)" not in never                   # admin is not a volunteer
+    assert "No matches" in admin.get("/admin/users?q=nobody-here").text
+
+    # An action on page 3 returns to page 3 of the same search.
+    with dbmod.SessionLocal() as s:
+        target = s.query(User).filter_by(username="v45").one()
+    r = admin.post(f"/admin/users/{target.id}/password", data={"password": "new-pass-123", "confirm": "new-pass-123", "back": "page=3&q=volunteer"})
+    assert r.headers["location"] == "/admin/users?q=volunteer&page=3&msg=password-reset"
+    # A mistake for someone on another page still reopens their dialog.
+    bad = admin.post(f"/admin/users/{target.id}/profile", data={"full_name": "", "contact": "", "back": ""})
+    assert bad.status_code == 400 and f'id="edit-{target.id}"' in bad.text and "data-open-on-load" in bad.text

@@ -4,6 +4,7 @@
 <dialog class="modal" id="new-volunteer" aria-labelledby="new-volunteer-title" {% if new %}data-open-on-load{% endif %}>
   <form method="post" action="/admin/users" class="form" data-password-form>
     <input type="hidden" name="next" value="{{ next_page or '/admin/users' }}">
+    <input type="hidden" name="back" value="{{ back or '' }}">
     <div class="modal-head">
       <span class="modal-icon">{{ icon('users') }}</span>
       <div>

@@ -15,36 +15,64 @@
 {% if error and not edit_open and not reset_open and not new %}<div class="alert alert-error" role="alert">{{ icon('alert') }}<span>{{ error }}</span></div>{% endif %}
 
 <section class="card" id="team">
-  <div class="card-head"><h2>Team</h2><span class="muted small">{{ users|length }} account{{ '' if users|length == 1 else 's' }}</span></div>
+  <div class="card-head"><h2>Team</h2><span class="muted small">{{ counts.all }} account{{ '' if counts.all == 1 else 's' }} · {{ counts.online }} signed in now</span></div>
+
+  {# Quick filters with live counts #}
+  <nav class="chips" aria-label="Filter the team">
+    {% for key, label in show_options.items() %}
+    <a href="/admin/users?{{ query(state, show=key, page=1) }}#team" class="chip {{ 'active' if state.show == key }}" {% if state.show == key %}aria-current="true"{% endif %}>{{ label }} <span class="chip-count">{{ counts[key] }}</span></a>
+    {% endfor %}
+  </nav>
+
+  <form method="get" action="/admin/users" class="toolbar team-toolbar" role="search">
+    <div class="field search-field">
+      <label for="team-q" class="sr-only">Search the team</label>
+      {{ icon('search', 'icon icon-sm search-icon') }}
+      <input id="team-q" name="q" type="search" value="{{ state.q }}" placeholder="Search by name, username, phone, or email" autocomplete="off">
+    </div>
+    {% if state.show != 'all' %}<input type="hidden" name="show" value="{{ state.show }}">{% endif %}
+    <div class="field">
+      <label for="team-sort" class="sr-only">Sort</label>
+      <select id="team-sort" name="sort" onchange="this.form.submit()">
+        {% for key, label in sort_options.items() %}<option value="{{ key }}" {% if state.sort == key %}selected{% endif %}>Sort: {{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-secondary"><span class="label">Search</span></button>
+    {% if state.q or state.show != 'all' or state.sort != 'name' %}<a href="/admin/users#team" class="link">Clear</a>{% endif %}
+    <span class="toolbar-meta muted">{% if total %}Showing {{ first }}–{{ last }} of {{ total }}{% else %}No matches{% endif %}</span>
+  </form>
+
+  {% if users %}
   <div class="table-wrap">
-    <table class="table">
-      <thead><tr><th>User</th><th>Contact</th><th>Role</th><th>Saved sheets</th><th>Last sign-in</th><th class="right">Actions</th></tr></thead>
+    <table class="table team-table">
+      <thead><tr><th>User</th><th>Contact</th><th>Role</th><th class="num">Sheets</th><th>Last sign-in</th><th class="right">Actions</th></tr></thead>
       <tbody>
       {% for u in users %}
         <tr>
           <td>
             <div class="user-cell">
-              <span class="avatar avatar-sm">{{ u.display_name[:1]|upper }}</span>
+              <span class="avatar avatar-sm">{{ u.display_name[:1]|upper }}{% if u.id in online %}<span class="online-dot" title="Signed in now"></span>{% endif %}</span>
               <span><strong>{{ u.display_name }}</strong>{% if u.id == user.id %} <span class="muted small">(you)</span>{% endif %}<br><span class="muted small">@{{ u.username }} · since {{ u.created_at.strftime('%b %-d, %Y') }}</span></span>
             </div>
           </td>
-          <td class="small">{% if u.contact %}{{ icon('mail' if '@' in u.contact else 'phone', 'icon icon-sm') }} {{ u.contact }}{% else %}<span class="muted">—</span>{% endif %}</td>
-          <td><span class="badge {{ 'badge-brand' if u.is_admin else 'badge-neutral' }}">{{ 'Administrator' if u.is_admin else 'Volunteer' }}</span></td>
-          <td>{{ sheet_counts.get(u.id, 0) }}</td>
-          <td class="nowrap muted">{{ last_sign_in[u.id].strftime('%b %-d, %H:%M') if last_sign_in.get(u.id) else 'Never' }}</td>
+          <td class="small">{% if u.contact %}{{ u.contact }}{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td><span class="badge {{ 'badge-brand' if u.is_admin else 'badge-neutral' }}">{{ 'Admin' if u.is_admin else 'Volunteer' }}</span></td>
+          <td class="num">{{ sheet_counts.get(u.id, 0) }}</td>
+          <td class="nowrap muted">{% if u.id in online %}<span class="online-text">Signed in now</span>{% elif last_sign_in.get(u.id) %}{{ last_sign_in[u.id].strftime('%b %-d, %H:%M') }}{% else %}Never{% endif %}</td>
           <td class="right nowrap">
             {% if u.role == 'user' %}
-            <button type="button" class="btn btn-secondary btn-sm" data-dialog-open="edit-{{ u.id }}" title="Edit details for {{ u.username }}">{{ icon('edit', 'icon icon-sm') }}<span class="label">Edit</span></button>
-            <button type="button" class="btn btn-secondary btn-sm" data-dialog-open="reset-{{ u.id }}" title="Reset password for {{ u.username }}">{{ icon('key', 'icon icon-sm') }}<span class="label">Reset password</span></button>
-            <form method="post" action="/admin/users/{{ u.id }}/delete" class="inline" data-confirm="Delete {{ u.display_name }} (@{{ u.username }})? Their saved sheets are deleted and they are signed out immediately.">
-              <button type="submit" class="btn btn-icon btn-icon-danger" title="Delete {{ u.username }}" aria-label="Delete {{ u.username }}">{{ icon('trash') }}</button>
-            </form>
+            <div class="row-actions">
+              <button type="button" class="btn btn-icon" data-dialog-open="edit-{{ u.id }}" title="Edit details" aria-label="Edit details for {{ u.username }}">{{ icon('edit') }}</button>
+              <button type="button" class="btn btn-icon" data-dialog-open="reset-{{ u.id }}" title="Reset password" aria-label="Reset password for {{ u.username }}">{{ icon('key') }}</button>
+              <form method="post" action="/admin/users/{{ u.id }}/delete" class="inline" data-confirm="Delete {{ u.display_name }} (@{{ u.username }})? Their saved sheets are deleted and they are signed out immediately.">
+                <input type="hidden" name="back" value="{{ back }}">
+                <button type="submit" class="btn btn-icon btn-icon-danger" title="Delete" aria-label="Delete {{ u.username }}">{{ icon('trash') }}</button>
+              </form>
+            </div>
+            {% elif u.id == user.id %}
+            <a href="/account#password" class="btn btn-secondary btn-sm" title="Change my password">{{ icon('key', 'icon icon-sm') }}<span class="label">My password</span></a>
             {% else %}
-            {% if u.id == user.id %}
-            <a href="/account" class="btn btn-secondary btn-sm" title="Change my password">{{ icon('key', 'icon icon-sm') }}<span class="label">Change my password</span></a>
-            {% else %}
-            <span class="muted small">Administrator account</span>
-            {% endif %}
+            <span class="muted small">Administrator</span>
             {% endif %}
           </td>
         </tr>
@@ -52,14 +80,33 @@
       </tbody>
     </table>
   </div>
+  {% else %}
+  <div class="empty">{{ icon('search', 'icon icon-xl') }}<p><strong>No one matches this search.</strong></p><a href="/admin/users#team" class="link">Show the whole team</a></div>
+  {% endif %}
+
+  {% if pages > 1 %}
+  <nav class="pager" aria-label="Pages">
+    {% if state.page > 1 %}<a class="btn btn-secondary btn-sm" href="/admin/users?{{ query(state, page=state.page - 1) }}#team">{{ icon('arrow-left', 'icon icon-sm') }}<span class="label">Previous</span></a>{% else %}<span class="btn btn-secondary btn-sm" aria-disabled="true">{{ icon('arrow-left', 'icon icon-sm') }}<span class="label">Previous</span></span>{% endif %}
+    <span class="pager-pages">
+      {% for n in range(1, pages + 1) %}
+        {% if n == 1 or n == pages or (n - state.page)|abs <= 1 %}
+          <a class="pager-num {{ 'active' if n == state.page }}" href="/admin/users?{{ query(state, page=n) }}#team" {% if n == state.page %}aria-current="page"{% endif %}>{{ n }}</a>
+        {% elif (n - state.page)|abs == 2 %}<span class="pager-gap">…</span>{% endif %}
+      {% endfor %}
+    </span>
+    {% if state.page < pages %}<a class="btn btn-secondary btn-sm" href="/admin/users?{{ query(state, page=state.page + 1) }}#team"><span class="label">Next</span>{{ icon('arrow-right', 'icon icon-sm') }}</a>{% else %}<span class="btn btn-secondary btn-sm" aria-disabled="true"><span class="label">Next</span>{{ icon('arrow-right', 'icon icon-sm') }}</span>{% endif %}
+  </nav>
+  {% endif %}
 </section>
+
 {% set next_page = "/admin/users" %}{% include "_new_volunteer_dialog.html" %}
 
 {# One dialog per volunteer and action. Rendered outside the table so they
    are never clipped; opened with showModal() by the script in base.html. #}
-{% for u in users if u.role == 'user' %}
+{% for u in dialog_users %}
 <dialog class="modal" id="edit-{{ u.id }}" aria-labelledby="edit-{{ u.id }}-title" {% if edit_open == u.id %}data-open-on-load{% endif %}>
   <form method="post" action="/admin/users/{{ u.id }}/profile" class="form">
+    <input type="hidden" name="back" value="{{ back }}">
     <div class="modal-head">
       <span class="modal-icon">{{ icon('edit') }}</span>
       <div>
@@ -89,6 +136,7 @@
 
 <dialog class="modal" id="reset-{{ u.id }}" aria-labelledby="reset-{{ u.id }}-title" {% if reset_open == u.id %}data-open-on-load{% endif %}>
   <form method="post" action="/admin/users/{{ u.id }}/password" class="form" data-password-form>
+    <input type="hidden" name="back" value="{{ back }}">
     <div class="modal-head">
       <span class="modal-icon">{{ icon('key') }}</span>
       <div>

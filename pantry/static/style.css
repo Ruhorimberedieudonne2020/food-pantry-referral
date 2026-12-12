@@ -649,3 +649,33 @@ body.chat-open .chat-fab { transform: scale(.9); opacity: .0; pointer-events: no
 
 /* Required fields: red asterisk after the label (added by the script in base.html) */
 .req { color: var(--cua-red); font-weight: 700; margin-left: 3px; }
+
+/* ===== Team list built for large teams: chips, search, compact actions, pages ===== */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--text); text-decoration: none; font-size: .85rem; font-weight: 600; }
+.chip:hover { border-color: var(--brand-100); background: var(--brand-50); color: var(--brand-800); }
+.chip.active { background: var(--brand-900); border-color: var(--brand-900); color: #fff; }
+.chip-count { min-width: 1.6em; padding: 0 6px; border-radius: 999px; background: var(--bg); color: var(--muted); font-size: .75rem; text-align: center; }
+.chip.active .chip-count { background: rgba(255,255,255,.18); color: #fff; }
+.team-toolbar .search-field { position: relative; flex: 1 1 320px; min-width: 220px; }
+.team-toolbar .search-field input { padding-left: 36px; }
+.team-toolbar .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--faint); pointer-events: none; }
+.team-table td, .team-table th { padding-top: 9px; padding-bottom: 9px; vertical-align: middle; }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.row-actions { display: inline-flex; gap: 2px; align-items: center; }
+.row-actions .btn-icon { width: 34px; height: 34px; }
+.avatar { position: relative; }
+.online-dot { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: #12b76a; box-shadow: 0 0 0 2px var(--card); }
+.online-text { color: #067647; font-weight: 600; }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+.pager [aria-disabled="true"] { opacity: .45; pointer-events: none; }
+.pager-pages { display: flex; gap: 4px; align-items: center; }
+.pager-num { min-width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; text-decoration: none; color: var(--text); font-weight: 600; font-size: .88rem; }
+.pager-num:hover { background: var(--bg); }
+.pager-num.active { background: var(--brand-900); color: #fff; }
+.pager-gap { color: var(--faint); padding: 0 4px; }
+@media (max-width: 760px) {
+  .chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -4px 12px; padding: 0 4px 4px; }
+  .chip { white-space: nowrap; }
+  .team-toolbar .toolbar-meta { margin-left: 0; width: 100%; }
+}
