@@ -64,7 +64,7 @@ GUIDE_VOLUNTEER = """\
 
 GUIDE_ADMIN = """\
 ADMINISTRATOR TASKS (this user is the administrator)
-- Add a volunteer: Accounts, New volunteer form. Enter full name, username (no spaces), optional contact phone or email, and a first password twice. Click Create account. Tell them the password in person.
+- Add a volunteer: Accounts, click Add volunteer to open the New volunteer form. Enter full name, username (no spaces), optional contact phone or email, and a first password twice. Click Create account. Tell them the password in person.
 - Edit a volunteer: Accounts, click Edit on their row, change name or contact, Save details. Usernames cannot change.
 - Reset a volunteer's password: Accounts, click Reset password on their row. Type a new password or click Generate, then Set new password. The volunteer is signed out on every device.
 - Remove a volunteer: Accounts, click the trash icon on their row and confirm. Their account, saved sheets, and sessions are deleted, and their open browser loses access immediately.
@@ -100,7 +100,7 @@ HELP_TOPICS = [
     ("reset_volunteer_password", "admin", [["reset", "change", "new", "forgot"], ["password"], ["volunteer", "user", "their", "his", "her", "someone"]],
      "1. Open Accounts in the menu.\n2. Find the volunteer and click Reset password on their row.\n3. Type a new password twice, or click Generate to create one (Show reveals it).\n4. Click Set new password.\nThe volunteer is signed out on every device. Tell them the new password in person; they can change it later in Settings."),
     ("add_volunteer", "admin", [["add", "create", "new", "make", "register"], ["volunteer", "user", "account", "member"]],
-     "1. Open Accounts in the menu (or click Add volunteer on the Dashboard).\n2. In New volunteer, enter their full name, a username (no spaces), and optionally a contact phone or email.\n3. Enter a first password twice (at least 8 characters).\n4. Click Create account.\nNo email is sent. Tell them the username and password in person; they can change the password in Settings."),
+     "1. Open Accounts in the menu (or click Add volunteer on the Dashboard).\n2. Click Add volunteer. In the New volunteer form, enter their full name, a username (no spaces), and optionally a contact phone or email.\n3. Enter a first password twice (at least 8 characters).\n4. Click Create account.\nNo email is sent. Tell them the username and password in person; they can change the password in Settings."),
     ("edit_volunteer", "admin", [["edit", "change", "update", "rename", "fix"], ["volunteer", "user"], ["name", "contact", "phone", "email", "details"]],
      "1. Open Accounts in the menu.\n2. Click Edit on the volunteer's row.\n3. Change the full name or contact, then click Save details.\nUsernames cannot be changed."),
     ("remove_volunteer", "admin", [["remove", "delete", "deactivate"], ["volunteer", "user", "account", "member"]],

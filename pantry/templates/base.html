@@ -117,6 +117,11 @@
       d.querySelectorAll('[data-dialog-close]').forEach(function (b) { b.addEventListener('click', function () { d.close(); }); });
       if (d.hasAttribute('data-open-on-load')) { d.showModal(); var bad = d.querySelector('input'); if (bad) bad.focus(); }
     });
+    // A link such as /admin/users#new-volunteer opens that dialog directly.
+    if (location.hash) {
+      var target = document.getElementById(location.hash.slice(1));
+      if (target && target.matches('dialog.modal') && !target.open) { target.showModal(); var first = target.querySelector('input'); if (first) first.focus(); }
+    }
     // Password helpers: generate a strong readable password into both fields, show/hide.
     document.querySelectorAll('form[data-password-form]').forEach(function (form) {
       var inputs = form.querySelectorAll('input[name=password], input[name=confirm], input[data-pw]');

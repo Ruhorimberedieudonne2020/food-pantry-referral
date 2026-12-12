@@ -137,3 +137,18 @@ def test_validation_error_reopens_the_right_dialog(admin, volunteer):
     r = admin.post(f"/admin/users/{uid}/password", data={"password": "short", "confirm": "short"})
     assert r.status_code == 400
     assert f'id="reset-{uid}" aria-labelledby="reset-{uid}-title" data-open-on-load' in r.text
+
+
+def test_accounts_page_has_one_add_button_and_a_new_volunteer_dialog(admin):
+    """The create form lives in a dialog opened by one "Add volunteer" button;
+    a validation error reopens the dialog with what was typed."""
+    page = admin.get("/admin/users").text
+    assert page.count('data-dialog-open="new-volunteer"') == 1
+    assert '<dialog class="modal" id="new-volunteer"' in page
+    assert 'id="new-volunteer" aria-labelledby="new-volunteer-title" data-open-on-load' not in page
+
+    r = admin.post("/admin/users", data={"full_name": "Ana Ruiz", "username": "ana", "contact": "",
+                                         "password": "short", "confirm": "short"})
+    assert r.status_code == 400
+    assert 'aria-labelledby="new-volunteer-title" data-open-on-load' in r.text   # reopens
+    assert 'value="Ana Ruiz"' in r.text and 'value="ana"' in r.text               # keeps input
